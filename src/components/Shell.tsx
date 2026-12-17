@@ -65,7 +65,10 @@ export function Shell() {
           );
         })}
         <div className="sidebar-footer">
-          <div className="row" style={{ marginBottom: 6 }}>
+          <div className="row" style={{ marginBottom: 6, alignItems: 'center' }}>
+            <span className="small dim" style={{ marginRight: 4 }}>
+              {T(lang, 'Ngôn ngữ', 'Language')}
+            </span>
             <button className={lang === 'vi' ? 'primary small' : 'ghost small'} onClick={() => setLang('vi')}>VI</button>
             <button className={lang === 'en' ? 'primary small' : 'ghost small'} onClick={() => setLang('en')}>EN</button>
           </div>
