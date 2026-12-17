@@ -7,7 +7,7 @@ import { Icon } from './Icon';
 // Debugging simulator: inspect evidence → run diagnostics → hypothesize → fix.
 // Score rewards evidence-first reasoning, not lucky guesses.
 
-export function DebugSim({ labId, scenario }: { labId: string; scenario: DebugScenario }) {
+export function DebugSim({ labId, scenario, canRecord = true }: { labId: string; scenario: DebugScenario; canRecord?: boolean }) {
   const completeLab = useProgress(s => s.completeLab);
   const [revealed, setRevealed] = useState<string[]>([]);
   const [diagLog, setDiagLog] = useState<{ label: string; info: string }[]>([]);
@@ -40,7 +40,7 @@ export function DebugSim({ labId, scenario }: { labId: string; scenario: DebugSc
     if (fix?.correct && hypothesisOk) {
       const score = debugScore(diagLog.length, diagLog.length === 0, true);
       setDone(true);
-      completeLab(labId, score);
+      if (canRecord) completeLab(labId, score);
     }
   }
 

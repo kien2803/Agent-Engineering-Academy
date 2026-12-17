@@ -8,7 +8,7 @@ import { Icon } from './Icon';
 // Step-through simulation: deterministic scripted trace, real state snapshots.
 // Controls: start/pause/next/prev/reset + per-step explanation.
 
-export function SimRunner({ labId, scenario }: { labId: string; scenario: SimScenario }) {
+export function SimRunner({ labId, scenario, canRecord = true }: { labId: string; scenario: SimScenario; canRecord?: boolean }) {
   const spec = diagrams[scenario.diagramId];
   const [idx, setIdx] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -34,9 +34,9 @@ export function SimRunner({ labId, scenario }: { labId: string; scenario: SimSce
   useEffect(() => {
     if (last && !finished) {
       setFinished(true);
-      completeLab(labId, 100);
+      if (canRecord) completeLab(labId, 100);
     }
-  }, [last, finished, labId, completeLab]);
+  }, [last, finished, labId, completeLab, canRecord]);
 
   if (!spec) return <p className="muted">Thiếu diagram spec.</p>;
 

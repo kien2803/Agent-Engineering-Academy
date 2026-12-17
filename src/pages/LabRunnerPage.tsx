@@ -10,14 +10,14 @@ import { CliLab } from '../components/CliLab';
 import type { PredictExercise } from '../engine/types';
 import { Icon } from '../components/Icon';
 
-function PredictLab({ labId, ex }: { labId: string; ex: PredictExercise }) {
+function PredictLab({ labId, ex, canRecord = true }: { labId: string; ex: PredictExercise; canRecord?: boolean }) {
   const completeLab = useProgress(s => s.completeLab);
   const [sel, setSel] = useState<number | null>(null);
   const [submitted, setSubmitted] = useState(false);
 
   function submit() {
     setSubmitted(true);
-    if (sel === ex.answer) completeLab(labId, 100);
+    if (sel === ex.answer && canRecord) completeLab(labId, 100);
   }
 
   return (
@@ -56,10 +56,10 @@ export function LabRunnerPage() {
         <div className="callout warn"><div className="ttl">Lab bị khóa</div>
           <div className="small">Module {lab.moduleId.toUpperCase()} chưa mở — bạn vẫn xem được nhưng kết quả không được ghi nhận trọng vọng.</div></div>
       )}
-      {lab.kind === 'simulation' && lab.scenario && <SimRunner labId={lab.id} scenario={lab.scenario} />}
-      {lab.kind === 'debug' && lab.debug && <DebugSim labId={lab.id} scenario={lab.debug} />}
-      {lab.kind === 'predict' && lab.predict && <PredictLab labId={lab.id} ex={lab.predict} />}
-      {lab.kind === 'python' && lab.python && <PythonLab labId={lab.id} exercise={lab.python} />}
+      {lab.kind === 'simulation' && lab.scenario && <SimRunner labId={lab.id} scenario={lab.scenario} canRecord={unlocked} />}
+      {lab.kind === 'debug' && lab.debug && <DebugSim labId={lab.id} scenario={lab.debug} canRecord={unlocked} />}
+      {lab.kind === 'predict' && lab.predict && <PredictLab labId={lab.id} ex={lab.predict} canRecord={unlocked} />}
+      {lab.kind === 'python' && lab.python && <PythonLab labId={lab.id} exercise={lab.python} canRecord={unlocked} />}
       {lab.kind === 'cli' && lab.cli && <CliLab key={lab.id} labId={lab.id} cliKey={lab.id} exercise={lab.cli} canRecord={unlocked} />}
     </div>
   );

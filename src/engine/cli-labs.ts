@@ -444,6 +444,11 @@ Rõ ràng: không có image/container thật nào được tạo — engine mô 
 import type { VirtualShell } from './cli';
 
 export const cliScripts: Record<string, Record<string, (sh: VirtualShell, args: string[]) => { stdout: string; stderr: string; code: number }>> = {
+  'lab-cli-07': {
+    [`${H}/proc-lab/scripts/run_tool.sh`]: () => ({
+      stdout: 'tool executed', stderr: '', code: 0,
+    }),
+  },
   'lab-cli-06': {
     [`${H}/broken-agent/verify.py`]: (sh) => {
       const cfg = sh.readFile(`${H}/broken-agent/config/tools.json`) ?? '';

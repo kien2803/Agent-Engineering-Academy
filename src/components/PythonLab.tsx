@@ -17,7 +17,7 @@ interface PyodideApi {
 }
 const PYODIDE_URL = 'https://cdn.jsdelivr.net/pyodide/v0.26.4/full/';
 
-export function PythonLab({ labId, exercise }: { labId: string; exercise: PythonExercise }) {
+export function PythonLab({ labId, exercise, canRecord = true }: { labId: string; exercise: PythonExercise; canRecord?: boolean }) {
   const completeLab = useProgress(s => s.completeLab);
   const [code, setCode] = useState(exercise.starterCode);
   const [out, setOut] = useState('');
@@ -63,7 +63,7 @@ export function PythonLab({ labId, exercise }: { labId: string; exercise: Python
       setOut(text);
       const pass = text.includes('ALL_TESTS_PASSED');
       setStatus(pass ? 'pass' : 'fail');
-      if (pass) completeLab(labId, 100);
+      if (pass && canRecord) completeLab(labId, 100);
     } catch (e) {
       buf.push(String(e));
       setOut(buf.join('\n'));
