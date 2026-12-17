@@ -21,19 +21,23 @@ export function CliLab({ labId, cliKey, exercise, canRecord }: {
   const completeLab = useProgress(s => s.completeLab);
   const saveSession = useProgress(s => s.saveCliSession);
   const clearSession = useProgress(s => s.clearCliSession);
-  const sh = useMemo(() => new VirtualShell({ ...exercise.setup, scripts: cliScripts[cliKey] }), [cliKey, exercise]);
-  const [lines, setLines] = useState<Line[]>(() => {
+  // restore an autosaved session INSIDE the memo: replay commands through the
+  // deterministic engine — rebuilds VFS/cwd/env/process/docker state AND the
+  // display lines. Doing it here (not in a useState initializer) keeps shell
+  // state and lines in sync under StrictMode's double render, where useMemo
+  // re-runs but state initializers don't — both shells get replayed and the
+  // boot lines are identical either way.
+  const [sh, bootLines] = useMemo(() => {
+    const shell = new VirtualShell({ ...exercise.setup, scripts: cliScripts[cliKey] });
     const boot: Line[] = [
       { kind: 'sys', text: 'Agent Engineering Academy — VIRTUAL CLI (mô phỏng; không có shell thật, không có container thật, không có request mạng thật)' },
       { kind: 'sys', text: "Gõ 'help' để xem các lệnh được hỗ trợ. 'reset' không tồn tại như lệnh — dùng nút Reset." },
     ];
-    // restore an autosaved session: replay commands through the deterministic
-    // engine — rebuilds VFS/cwd/env/process/docker state AND the display lines
     const saved = useProgress.getState().cliSessions[labId];
     if (saved?.cmds.length) {
       for (const cmd of saved.cmds) {
-        const before = `${USER}@${HOST}:${displayPath(sh.cwd)}$`;
-        const res = sh.exec(cmd);
+        const before = `${USER}@${HOST}:${displayPath(shell.cwd)}$`;
+        const res = shell.exec(cmd);
         if (res.clear) { boot.length = 0; boot.push({ kind: 'sys', text: '(screen cleared)' }); continue; }
         boot.push({ kind: 'cmd', text: `${before} ${cmd}` });
         if (res.stdout) boot.push({ kind: 'out', text: res.stdout });
@@ -41,8 +45,9 @@ export function CliLab({ labId, cliKey, exercise, canRecord }: {
       }
       boot.push({ kind: 'sys', text: `— Phiên làm việc trước đã được khôi phục (${saved.cmds.length} lệnh). Nhấn Reset để làm lại từ đầu.` });
     }
-    return boot;
-  });
+    return [shell, boot] as const;
+  }, [cliKey, exercise, labId]);
+  const [lines, setLines] = useState<Line[]>(bootLines);
   const [input, setInput] = useState('');
   const [histIdx, setHistIdx] = useState(-1);
   const [draft, setDraft] = useState('');
@@ -78,8 +83,10 @@ export function CliLab({ labId, cliKey, exercise, canRecord }: {
   const prompt = () => `${USER}@${HOST}:${displayPath(sh.cwd)}$`;
 
   // autosave: the command history IS the session — replaying it rebuilds state
-  const persist = (h: number, m: CliMode) =>
+  const persist = (h: number, m: CliMode) => {
+    if (!sh.history.length && h === 0 && m === exercise.modes[0]) return; // nothing to save yet
     saveSession(labId, { cmds: [...sh.history], hintIdx: h, mode: m });
+  };
 
   useEffect(() => { persist(hintIdx, mode); }, [hintIdx, mode]); // eslint-disable-line
 
