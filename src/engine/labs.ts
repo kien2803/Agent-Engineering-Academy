@@ -790,3 +790,379 @@ export function getLab(id: string): Lab | undefined {
 export function labsForModule(moduleId: string): Lab[] {
   return Object.values(labs).filter(l => l.moduleId === moduleId);
 }
+
+// ── English translations ──────────────────────────────────────
+import { applyLabEn, type LabEn } from './i18n';
+
+const EN: Record<string, LabEn> = {
+  'lab-ipo-sim': {
+    titleEn: 'Simulation: the lifecycle of a request through the IPO pipeline',
+    briefEn: 'Step through each stage of the Input→Process→Output pipeline. Watch the state change at every step. This is a miniature of how an agent processes a task.',
+    scenarioSteps: [
+      { titleEn: 'Receive the task', explanationEn: 'The program receives a task as a text string from the user. Nothing is processed yet — the data is just a string.' },
+      { titleEn: 'parse_task() analyzes', explanationEn: 'The fake brain scans keywords: sees "đếm" (count) + "từ" (words) → decides to use the word_count tool with path="notes.txt". This is a BRANCH — if/else choosing the path.' },
+      { titleEn: 'Call the tool via the registry', explanationEn: 'The executor looks up TOOLS["word_count"] → calls the function. The function opens a file (dependency!), counts words, returns a result dict.' },
+      { titleEn: 'Receive observation + write trace', explanationEn: 'The tool returns {"ok": true, "words": 42}. The trace log records both plan and result — you\'ll rely on this log to debug later.' },
+      { titleEn: 'Generate the final answer', explanationEn: 'The program formats the result into an answer for the user and finishes. The whole pipeline: string → dict → dict → string.' },
+    ],
+  },
+
+  'lab-agent-loop': {
+    titleEn: 'Simulation: Agent Loop with LLM decisions',
+    briefEn: 'Now swap parse_task for a real LLM (simulated). Step through 2 iterations: round 1 the LLM picks a tool, round 2 it composes the answer. Watch the state accumulate across iterations.',
+    scenarioSteps: [
+      { titleEn: 'User hands over the task', explanationEn: 'The user interacts with the Agent Loop (code), NOT directly with the LLM.' },
+      { titleEn: 'Loop → LLM (round 1)', explanationEn: 'The loop builds a prompt = task + tool list + current state, sends it to the LLM. Each call is independent — the LLM remembers nothing; all context is sent by the harness.' },
+      { titleEn: 'LLM decides: call a tool', explanationEn: 'The LLM returns a structured decision: {"type":"tool_call","tool":"read_file","args":{"path":"notes.txt"}}. The LLM runs nothing — it CHOOSES.' },
+      { titleEn: 'Executor runs the tool', explanationEn: 'The executor looks up the registry, opens the real file on disk. This is where exceptions/timeouts happen in a real system.' },
+      { titleEn: 'Observation → state', explanationEn: 'The executor returns the file content. The loop appends it to state.observations — forget this step and the next-round LLM sees nothing (classic bug).' },
+      { titleEn: 'Loop → LLM (round 2)', explanationEn: 'The round-2 prompt now CONTAINS the observation. State is re-read → the LLM sees task + tool result.' },
+      { titleEn: 'LLM decides: final_answer', explanationEn: 'With enough data → the LLM returns {"type":"final_answer","text":"3 action items: ..."}. The loop\'s exit condition is met.' },
+      { titleEn: 'Return the result to the user', explanationEn: 'The loop returns the final answer, ending the run. Complete trace: INPUT→PLAN→DECIDE→ACT→OBSERVE→PLAN→DECIDE→OUTPUT.' },
+    ],
+  },
+
+  'lab-predict-vars': {
+    titleEn: 'Predict the output: loop + dict + append',
+    briefEn: 'Read the code, run it in your head, predict the output. This skill = the ability to read AI-generated code before running it.',
+    predict: {
+      questionEn: 'What is the program\'s output?',
+      optionsEn: ['3 3\nĐÃ ĐẾM TỪ', '3 2\nĐÃ ĐỌC FILE', '2 3\nĐÃ ĐẾM TỪ', '3 3\nĐÃ ĐỌC FILE'],
+      explanationEn: 'The loop runs 3 times → iterations=3, observations has 3 elements. The last element (-1) is the result of the final call "word_count" → "ĐÃ ĐẾM TỪ". This is exactly how the agent loop records observations.',
+    },
+  },
+
+  'lab-debug-wrong-file': {
+    titleEn: 'Debug: the agent summarizes the wrong file',
+    briefEn: 'The user asked to summarize notes.txt but the agent returned a summary of todo.txt. Investigate the system: read logs, run diagnostics, form hypotheses, find the root cause. Your score depends on your DIAGNOSTIC PROCESS.',
+    debug: {
+      symptomEn: 'User: "Read notes.txt and summarize". Agent answers: "Summary: buy milk, call mom, submit report" — the contents of todo.txt, not notes.txt.',
+      artifacts: [
+        { titleEn: 'Run trace log', contentEn: `[INPUT]   task = "Read notes.txt and summarize"
+[PLAN]    decision = {"type":"tool_call","tool":"read_file","args":{"path":"notes.txt"}}
+[ACT]     executing read_file("notes.txt")
+[OBSERVE] result = "buy milk, call mom, submit report"
+[PLAN]    decision = {"type":"final_answer","text":"Summary: buy milk..."}
+[OUTPUT]  "Summary: buy milk, call mom, submit report"` },
+        { titleEn: 'Filesystem listing', contentEn: `working_dir/
+  notes.txt   — "meeting 9am: launch checklist, budget review, hire plan"
+  todo.txt    — "buy milk, call mom, submit report"` },
+        { titleEn: 'Source: tools.py', contentEn: `def read_file(path):
+    # read the file and return its content
+    with open("todo.txt", encoding="utf-8") as f:   # <-- ???
+        return f.read()
+
+# the 'path' parameter is declared but never used` },
+      ],
+      diagnostics: [
+        { labelEn: 'Check the args the LLM produced in the log', revealsInfoEn: 'The [PLAN] log shows the LLM produced correct args: {"path":"notes.txt"}. The LLM is NOT wrong — it picked the right file. → Rules out "the LLM misunderstood the task".' },
+        { labelEn: 'Read the read_file tool\'s code', revealsInfoEn: 'Open the read_file source to see what it actually reads.' },
+        { labelEn: 'Check the prompt sent to the LLM in round 2', revealsInfoEn: 'The prompt contains the observation "buy milk, call mom..." — the LLM only faithfully summarizes what it received. → Rules out "the LLM ignored the data".' },
+      ],
+      hypotheses: [
+        { labelEn: 'The LLM misunderstood the task, picked the wrong file', feedbackEn: 'The [PLAN] log shows args={"path":"notes.txt"} — the LLM chose CORRECTLY. The symptom lies downstream of the LLM link.' },
+        { labelEn: 'The read_file tool reads the wrong file despite the right path', feedbackEn: 'Right direction: correct args but a wrong observation → the broken link sits BETWEEN "call tool" and "return observation". Open the tool\'s code.' },
+        { labelEn: 'The round-2 LLM ignored the observation', feedbackEn: 'The observation the LLM received really was todo.txt\'s content — it summarized faithfully. The error happened BEFORE data reached the round-2 LLM.' },
+      ],
+      fixes: [
+        { labelEn: 'Add clearer examples to the system prompt so the LLM picks the right file', feedbackEn: 'The LLM already chose correctly — fixing the prompt can\'t cure a bug sitting in the executor.' },
+        { labelEn: 'Fix read_file: use the passed-in path parameter instead of the hardcoded path', feedbackEn: 'Exactly — read_file(path) is ignoring its parameter and opening hardcoded "todo.txt". Fix it to open(path).' },
+        { labelEn: 'Add a verification step so the agent notices the wrong file itself', feedbackEn: 'Verification is good defense, but it DETECTS rather than FIXES the root cause. The question asks for the root fix.' },
+      ],
+      rootCauseEn: 'read_file(path) hardcodes open("todo.txt") — ignoring the path parameter. The broken link sits inside the tool implementation: correct args go in, wrong data comes out. Lesson: trust the args in the log over assumptions, and tool functions need independent tests.',
+    },
+  },
+
+  'lab-python-taskproc': {
+    titleEn: 'Milestone code: Task Processor (real Python, WASM sandbox)',
+    briefEn: 'Implement parse_task() and run_agent() for the task processor. Code runs REAL Python in the browser via Pyodide (WebAssembly) — no server, fully sandboxed. Tests check results automatically.',
+    python: {
+      promptEn: `Complete 2 functions:
+
+1. parse_task(task) — the "fake brain":
+   - If task contains "đếm" → {"tool": "word_count", "args": {"path": "notes.txt"}}
+   - If task contains "đọc" → {"tool": "read_file", "args": {"path": "notes.txt"}}
+   - Otherwise → None
+
+2. run_agent(task) — print the trace and return the answer:
+   - [INPUT], [PLAN], [ACT], [OBSERVE], [OUTPUT] — one print per line
+   - Call the tool through the TOOLS dict (registry), NOT directly
+   - If parse_task returns None → print [PLAN] "cannot parse" and return "Không hiểu task."
+   - Return the string: "File notes.txt có 42 từ." (word_count) or the file content (read_file)`,
+      hintsEn: [
+        'parse_task only needs: if "đếm" in task: return {"tool": ..., "args": ...}',
+        'In run_agent, call the tool via TOOLS[decision["tool"]](**decision["args"])',
+        '[OBSERVE] prints the tool\'s result — printing the whole dict is fine',
+        'Remember to check decision is None BEFORE calling the tool — this is the protective branch',
+      ],
+      explanationEn: 'You just built: a rule-based planner (parse_task), a tool registry (dict TOOLS), an executor (calling functions through the registry), a loop with a guard clause (unknown task → graceful exit), and a trace log. Module 5 will swap parse_task for an LLM call — everything else stays the same.',
+    },
+  },
+
+  'lab-py-state-dict': {
+    titleEn: 'Manipulate Agent State with dicts & lists',
+    briefEn: 'Work directly on a state dict + observations list — the exact structure the harness uses. Real Python via Pyodide.',
+    python: {
+      promptEn: `Complete the agent-state functions:
+
+1. init_state(task) → {"task": task, "iterations": 0, "observations": [], "status": "RUNNING"}
+
+2. add_observation(state, obs) — append obs to state["observations"], increment iterations by 1, return state
+
+3. summarize(state) → the string "task | i=<n> | obs=<m> | <status>"
+
+4. snapshot(state) → return an INDEPENDENT COPY (deep copy) — mutating the copy must not affect the original`,
+      hintsEn: [
+        'init_state is just returning a dict literal with 4 keys.',
+        'add_observation: state["observations"].append(obs) then state["iterations"] += 1.',
+        'summarize uses an f-string: f"{s["task"]} | i={s["iterations"]} | ..."',
+        'snapshot needs copy.deepcopy(state) — a shallow .copy() isn\'t enough because observations is a nested list.',
+      ],
+      explanationEn: 'This is literally the harness\'s state dict + observations list: init → append each iteration → snapshot for saving. Deep copy matters when you want "undo" or a history.',
+    },
+  },
+
+  'lab-py-agent-loop': {
+    titleEn: 'Agent loop with budget & guards',
+    briefEn: 'Implement a while loop with max_iterations + guard clauses — the real structure of loop.py in the harness.',
+    python: {
+      promptEn: `Implement run_agent(task) — a safe agent loop:
+
+- Loop at most MAX_ITERATIONS times (a provided global)
+- Each round calls ask_llm(state) (provided — returns a decision dict)
+- decision["type"] == "final_answer" → return decision["text"]
+- decision["type"] == "tool_call" → executor.run(decision) (provided), append the result to state["observations"]
+- any other type → append {"error": "invalid"} to observations, continue
+- Out of budget → return "Hết ngân sách lặp."`,
+      hintsEn: [
+        'while state["i"] < MAX_ITERATIONS: — and remember state["i"] += 1 each round.',
+        'Check the type first: if type=="final_answer" return; if type=="tool_call" execute; else record invalid.',
+        'Return "Hết ngân sách lặp." only AFTER the while (budget exhausted) — don\'t return it inside the loop.',
+        'Guard clause: handle the odd branch FIRST, the main branch after — avoids nested elses.',
+      ],
+      explanationEn: 'This is the backbone of loop.py: budget check → LLM → branch on decision → record observation → repeat. Three safety layers: final_answer exits gracefully, the guard catches weird decisions, max_iterations is the last backstop.',
+    },
+  },
+
+  'lab-predict-scope': {
+    titleEn: 'Predict: scope, return & side effects',
+    briefEn: 'Read the code and predict the output — testing your understanding of variable scope, return values, and mutation through references.',
+    predict: {
+      questionEn: 'What is the output?',
+      optionsEn: ['5 5 1', '0 5 1', '5 5 0', '0 5 0'],
+      explanationEn: 'count=5 inside bump() is a LOCAL variable — global count stays 0. add_obs mutates the list through its reference → len=1. This is the difference between "assigning a variable" (local) and "mutating a shared object" (side effect).',
+    },
+  },
+
+  'lab-py-tool-class': {
+    titleEn: 'Tool class + Registry with OOP',
+    briefEn: 'Build a ToolRegistry + Executor using classes and composition — a miniature of the harness architecture.',
+    python: {
+      promptEn: `Implement 2 classes:
+
+1. Registry — __init__ creates self._tools={}; register(name, fn); get(name) returns fn or None; names() returns a list of names.
+
+2. Executor — __init__(registry) (composition!); run(name, args):
+   - tool doesn't exist → {"ok": False, "error": "unknown_tool"}
+   - tool raises → {"ok": False, "error": str(e)}
+   - success → {"ok": True, "result": <value>}`,
+      hintsEn: [
+        'Registry is just a wrapper around a dict: self._tools[name] = fn.',
+        'Executor holds the registry via self.registry = registry in __init__.',
+        'run(): get fn = self.registry.get(name); check None first; wrap try/except around fn(**args).',
+        'run()\'s contract: ALWAYS return a dict — no exception escapes.',
+      ],
+      explanationEn: 'Registry (data) + Executor (behavior) separated through composition — the Executor is injected with the Registry, doesn\'t create it. Swap registries without touching the Executor = testable with mocks.',
+    },
+  },
+
+  'lab-py-error-obs': {
+    titleEn: 'Exception → error observation',
+    briefEn: 'Implement execute_tool with the "error as data" contract: every failure becomes a classified {"ok": false, ...} dict.',
+    python: {
+      promptEn: `Implement execute_tool(registry, name, args) — contract: ALWAYS return a dict.
+
+- name not in registry → {"ok": False, "error": "unknown_tool", "valid": <list of names>}
+- fn raises FileNotFoundError → {"ok": False, "error": "file_not_found", "retryable": False}
+- fn raises TimeoutError → {"ok": False, "error": "timeout", "retryable": True}
+- fn raises anything else → {"ok": False, "error": "unexpected", "detail": str(e)}
+- success → {"ok": True, "result": ...}`,
+      hintsEn: [
+        'Check the registry first: if name not in registry → unknown_tool with list(registry).',
+        'except order: FileNotFoundError, TimeoutError, then Exception last.',
+        'retryable=True only for TRANSIENT errors (timeout); file_not_found is deterministic → False.',
+        'Wrap try around only the fn(**args) call — don\'t wrap the whole function.',
+      ],
+      explanationEn: 'This is executor.py\'s core contract: turn exceptions into classified observations with a retryable flag. The LLM reads the error type to decide retry vs change-approach — error as data, not crashes.',
+    },
+  },
+
+  'lab-py-json-state': {
+    titleEn: 'Serialize state to JSON + JSONL traces',
+    briefEn: 'json.dumps/load for state snapshots; write trace events as JSONL — the two exact JSON roles in the harness.',
+    python: {
+      promptEn: `Implement 3 functions (using the json module):
+
+1. state_to_json(state) → a JSON string of the state dict
+2. json_to_state(text) → a dict; broken JSON → return {"observations": [], "i": 0} (catch the error, don\'t crash)
+3. trace_line(event) → one LINE of JSONL: json.dumps(event) + "\\n"`,
+      hintsEn: [
+        'state_to_json = json.dumps(state); json_to_state = json.loads(text) wrapped in try/except.',
+        'Catch json.JSONDecodeError (or ValueError) → return the default dict.',
+        'trace_line = json.dumps(event) + "\\n" — each event one independent line.',
+        'JSONL allows appending without re-reading the whole file — the reason traces use it.',
+      ],
+      explanationEn: 'JSON\'s three roles in the harness: config (read in), snapshot (write-read round-trip), trace (append-only JSONL). json_to_state catching errors = a corrupt state can\'t crash a new run.',
+    },
+  },
+
+  'lab-predict-async': {
+    titleEn: 'Predict: output order of async code',
+    briefEn: '"Run the event loop in your head" — predict the print order as coroutines yield to each other at awaits.',
+    predict: {
+      questionEn: 'What is the output order?',
+      optionsEn: [
+        'start A, end A, start B, end B, done',
+        'start A, start B, end B, end A, done',
+        'start A, start B, end A, end B, done',
+        'start B, end B, start A, end A, done',
+      ],
+      explanationEn: 'gather runs in parallel: both start first. A sleeps 2s yielding → B sleeps 1s finishing FIRST (end B), then end A. done last. This is the essence of "parallel waiting = max(t1,t2), not t1+t2".',
+    },
+  },
+
+  'lab-predict-state': {
+    titleEn: 'Predict: the agent run\'s state machine',
+    briefEn: 'Run the state machine in your head — predict the final state through the transition chain.',
+    predict: {
+      questionEn: 'What is the final state?',
+      optionsEn: ['DONE', 'RUNNING', 'VERIFYING', 'TIMEOUT'],
+      explanationEn: 'RUNNING →(obs)→ RUNNING →(final)→ VERIFYING →(fail)→ RUNNING →(obs)→ RUNNING →(final)→ VERIFYING →(pass)→ DONE. A verify fail returns to RUNNING — the agent\'s real "retry within budget" loop.',
+    },
+  },
+
+  'lab-py-llm-decision': {
+    titleEn: 'Parse & validate a decision from LLM output',
+    briefEn: 'Implement parse_decision: extract JSON from LLM output (with stray text), validate schema + semantics — the second half of the LLM Client.',
+    python: {
+      promptEn: `Implement parse_decision(raw, valid_tools) → dict:
+
+- raw contains no parseable JSON → {"ok": False, "error": "invalid_json"}
+- type not in ["tool_call","final_answer"] → {"ok": False, "error": "bad_type"}
+- tool_call with a tool not in valid_tools → {"ok": False, "error": "unknown_tool"}
+- tool_call with args not a dict → {"ok": False, "error": "bad_args"}
+- final_answer with text not a str → {"ok": False, "error": "bad_answer"}
+- valid → {"ok": True, "decision": <the parsed dict>}
+
+Hint: LLMs often wrap text around JSON — extract from the first '{' to the last '}'.`,
+      hintsEn: [
+        'Extract JSON: start = raw.find("{"), end = raw.rfind("}") + 1 → json.loads(raw[start:end]).',
+        'Three stages in order: parse → schema (type + required fields) → semantics (tool exists, args is a dict).',
+        'Each error returns a DIFFERENT name — the next-round LLM needs to know what went wrong to self-fix.',
+        'isinstance(d.get("args"), dict) — don\'t just check existence.',
+      ],
+      explanationEn: 'This is the LLM Client\'s validation half: untrusted LLM output → through 3 check stages → a safe decision for the executor. Each error has its own name so the LLM can self-recover.',
+    },
+  },
+
+  'lab-sim-agent-run': {
+    titleEn: 'Simulation: an agent run with verify + budget',
+    briefEn: 'Step through a complete run: the LLM picks tools, the executor runs them, observations accumulate, the verifier catches a false claim, the budget backstops. Watch the state transition through every phase.',
+    scenarioSteps: [
+      { titleEn: 'Task + budget initialized', explanationEn: 'The run starts: state initialized with task, empty observations, budget = 5 iterations. The orchestrator grants the budget — not the LLM.' },
+      { titleEn: 'Round 1: the LLM picks a tool', explanationEn: 'The LLM receives a prompt (task + tools + state) → returns a tool_call. Deciding is the LLM\'s job; coordinating is the loop\'s.' },
+      { titleEn: 'Tool runs → observation into state', explanationEn: 'The executor runs find → returns 12 files. The observation appends to state — the next-round LLM will SEE it.' },
+      { titleEn: 'Round 2: LLM returns final_answer (wrong!)', explanationEn: 'The LLM claims "10 .py files" — but the observation says 12. Trust it blindly → FALSE SUCCESS.' },
+      { titleEn: 'Verifier catches the false claim', explanationEn: 'The verifier cross-checks the claim "10" against evidence in observations: "12". FAIL → records a verify_failed observation, back to RUNNING within budget.' },
+      { titleEn: 'Round 3: the LLM self-corrects', explanationEn: 'Next round the LLM sees verify_failed + the original observation → returns the correct final_answer "12 files". Verify PASSes this time.' },
+      { titleEn: 'Ends with a reason + trace', explanationEn: 'The run DONEs with a finish reason + a complete 3-iteration trace. If the budget ran out before verify passed → graceful TIMEOUT, no hang.' },
+    ],
+  },
+
+  'lab-py-context-window': {
+    titleEn: 'Context builder: trim + compact observations',
+    briefEn: 'Write build_messages: keep system + task + the K most recent observations, summarize the old, compact long ones — context management skill.',
+    python: {
+      promptEn: `Implement two functions:
+
+1. compact(obs, limit=80) — if str(obs) is longer than limit: return head + "...[{n} chars]" + tail (each part ~limit/2); short → return as-is.
+
+2. build_messages(task, observations, keep=3) → list of dicts:
+   - element 0: {"role":"user","content":f"Task: {task}"}
+   - if len(obs) > keep: add {"role":"user","content":f"Tom tat {n} buoc cu"} before the recent ones
+   - then each observation in the last keep → {"role":"user","content": compact(o)}`,
+      hintsEn: [
+        'compact: if len(str(obs)) <= limit return as-is; else head = s[:limit//2], tail = s[-limit//2:].',
+        'build_messages: always opens with the task message.',
+        'For long obs: a summary message for obs[:-keep], then compact each of obs[-keep:].',
+        'Count carefully: 1 task + 1 summary + keep recent = total.',
+      ],
+      explanationEn: 'This is the harness\'s Context Builder: a finite context budget → keep the recent, summarize the old, compact the long. Deciding "what goes into the prompt" = the agent\'s real memory.',
+    },
+  },
+
+  'lab-py-test-tool': {
+    titleEn: 'Write unit tests for an executor (AAA)',
+    briefEn: 'Write your own arrange-act-assert tests for an executor — the skill of verifying a component, not just running code.',
+    python: {
+      promptEn: `The Executor and Registry are already written. Write 3 unit tests (runnable test_* functions):
+
+- test_success: the "add" tool returns {"ok": True, "result": 5} for args {"a":2,"b":3}
+- test_unknown: a missing tool → {"ok": False, "error": "unknown_tool"}
+- test_tool_error: a raising tool → {"ok": False} with an "error" key
+
+Each test = arrange/act/assert. assert is mandatory — no assert = no test.`,
+      hintsEn: [
+        'Arrange: reg = Registry(); reg.register("add", add); ex = Executor(reg).',
+        'Act: r = ex.run("add", {"a": 2, "b": 3}). Assert: r == {"ok": True, "result": 5}.',
+        'test_unknown: ex.run("ghost", {}) → check r["ok"] == False.',
+        'test_tool_error: register "boom" then run — check an "error" key exists.',
+      ],
+      explanationEn: 'You just wrote tests for a real component using AAA — and a meta-test verifies your tests actually assert (a test must verify something, not just run without error).',
+    },
+  },
+
+  // ---------- CLI labs: title + brief (exercise payloads translated in cli-labs.ts) ----------
+  'lab-cli-01': {
+    titleEn: 'CLI-01: Navigate a project',
+    briefEn: 'Use pwd/ls/tree/cat/grep to "read" an unfamiliar repository — locate yourself, the structure, the entry point. Virtual CLI, simulated filesystem.',
+  },
+  'lab-cli-02': {
+    titleEn: 'CLI-02: Build a project structure',
+    briefEn: 'From an empty directory, build the Agent Harness skeleton: src/, tests/, README, config.json — then verify it yourself with tree.',
+  },
+  'lab-cli-03': {
+    titleEn: 'CLI-03: File & configuration lifecycle',
+    briefEn: 'Backup → modify → verify a JSON config file; mv/archive; create .env.example. The proper config-operations workflow.',
+  },
+  'lab-cli-04': {
+    titleEn: 'CLI-04: Environment variables & secrets',
+    briefEn: 'Read env, set mock env vars with export, ensure .env is in .gitignore. No real secrets involved.',
+  },
+  'lab-cli-05': {
+    titleEn: 'CLI-05: Investigate an Agent Harness repo',
+    briefEn: 'find/grep/cat through a mini harness: find the planner, registry, executor, verifier; read a trace; answer with evidence.',
+  },
+  'lab-cli-06': {
+    titleEn: 'CLI-06: Debug a broken agent',
+    briefEn: 'Log → config → filesystem: find a failed run\'s root cause, fix the state correctly, run verify.py to confirm.',
+  },
+  'lab-cli-07': {
+    titleEn: 'CLI-07: Processes & permissions (simulated)',
+    briefEn: 'ps/kill on simulated processes, ls -l/chmod on file permissions, diagnose "Permission denied". Clearly labelled as simulated.',
+  },
+  'lab-cli-08': {
+    titleEn: 'CLI-08: Docker workflow (simulated)',
+    briefEn: 'build → run → ps → logs → stop → rm on a simulated Docker engine. Learn the container lifecycle without real Docker.',
+  },
+  'lab-cli-09': {
+    titleEn: 'CLI-09: Mock API with curl',
+    briefEn: 'Call deterministic mock endpoints: read status codes, JSON bodies, error responses, and the LLM\'s tool_call structure.',
+  },
+  'lab-cli-10': {
+    titleEn: 'CLI-10: Final harness workspace',
+    briefEn: 'Capstone: fix a wrong config, create .env, patch .gitignore, run the eval script until PASS — the "get the repo to green" routine.',
+  },
+};
+
+applyLabEn(Object.values(labs), EN);

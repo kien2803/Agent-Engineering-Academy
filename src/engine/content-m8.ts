@@ -399,3 +399,351 @@ Nếu bạn không bảo vệ được quyết định của mình → bạn đ�
     projectConnection: 'Final milestone ms8: harness hoàn chỉnh + tài liệu + test + benchmark + bạn BẢO VỆ được từng quyết định. Đó là sản phẩm tốt nghiệp của khóa học.',
   },
 ];
+
+// ── English translations ──────────────────────────────────────
+import { applyEn, type LessonEn } from './i18n';
+
+const EN: Record<string, LessonEn> = {
+  'm8-l1': {
+    titleEn: 'Architecture Integration',
+    objectivesEn: [
+      'Assemble all components into a working system',
+      'Check that contracts between components match (data flow)',
+      'Boot the harness end-to-end: task → decision → tool → observation → answer',
+    ],
+    sectionEn: [
+      {
+        headingEn: 'WHY — integration is where everything "touches"',
+        bodyEn: `You've built each piece: the Planner decides, the LLM adapter calls the model, the Executor runs tools, the Verifier checks, State holds memory, the Logger records. Integration is when they CONNECT — and when every mismatched contract surfaces.
+
+90% of integration bugs are contract mismatches: A returns {"result": x} but B reads ["data"]; A calls with 3 args, B accepts 2.`,
+      },
+      { headingEn: 'The wiring map — who connects to whom' },
+      { headingEn: 'HOW — the wiring between components', bodyEn: 'Composition root = ONE place wiring everything (build_harness). Inject dependencies via constructors → test each piece with mocks; changing providers = changing one line.' },
+      {
+        headingEn: 'Contract checklist before "turning it on"',
+        tableEn: {
+          headerEn: ['Pair', 'Contract', 'Check'],
+          rowsEn: [
+            ['Adapter → Loop', 'ask(messages) → {ok, decision|error}', 'Is decision a valid type?'],
+            ['Loop → Executor', 'run({tool,args}) → {ok,result|error}', 'Always a dict, never an exception?'],
+            ['Executor → Registry', 'get(name) → entry|None', 'Does the tool exist (checked)?'],
+            ['Loop → Verifier', 'verify(state,claim) → {pass,checks}', 'Objective checks?'],
+            ['Everything → Logger', 'log_event(dict)', 'Has run_id, ts, event?'],
+          ],
+        },
+      },
+      {
+        headingEn: 'FAILURE — classic integration bugs',
+        bodyEn: `- Contract mismatch: the adapter returns "answer" but the loop reads "text" → None.
+- Forgetting to init a component → AttributeError mid-run.
+- Wrong init order: the logger isn't ready when the loop logs → first events lost.
+- Testing only after full assembly → 5 components failing at once, nowhere to look. Test each pair first.`,
+      },
+      { headingEn: 'PRACTICE', bodyEn: 'Lab CLI-10: investigate the complete harness repo — identify which file each component lives in and the contracts between them.' },
+    ],
+    quizEn: [
+      {
+        promptEn: 'What is a composition root and why is it needed?',
+        optionsEn: [
+          'The main file',
+          'The SINGLE place wiring all components (build_harness) — injects deps; changing implementations isn\'t scattered',
+          'A root class',
+          'An entry point'],
+        explanationEn: 'Centralizing the wiring → you know how the system assembles, easy to inject mocks for tests.',
+      },
+      {
+        promptEn: 'The most common integration bug?',
+        optionsEn: [
+          'Wrong algorithms',
+          'Contract mismatch: A returns key X, B reads key Y — each component correct alone, wrong together',
+          'Not enough RAM',
+          'Slow code'],
+        explanationEn: 'Each component tests correct alone — but the contract between them is off. This is why integration tests exist.',
+      },
+      {
+        promptEn: 'You should wire all components first, then test the whole bundle.',
+        explanationEn: 'Test each pair first (small integration tests) — testing only after full assembly = 5 stacked errors, unlocatable.',
+      },
+      {
+        promptEn: 'Why inject dependencies via constructors instead of creating them inside?',
+        optionsEn: [
+          'Prettier',
+          'Test each component with mocks (fake llm, fake registry); changing providers = one line at the composition root',
+          'Faster',
+          'Mandatory'],
+        explanationEn: 'DI = centralized control of change points — testing and implementation-swapping become easy.',
+      },
+    ],
+    conceptEn: [
+      { definitionEn: 'Connecting components into a system — where contract mismatches surface.' },
+      { definitionEn: 'The single place wiring/injecting dependencies — build_harness.' },
+      { definitionEn: 'Checking that contracts between component pairs match before running.' },
+      { definitionEn: 'Passing deps via constructors — easy to test/swap.' },
+    ],
+    projectConnectionEn: 'This is when the harness "takes shape": every component you built in M2-M7 connects through build_harness. Achieved = the agent runs end-to-end.',
+  },
+
+  'm8-l2': {
+    titleEn: 'Execution Reliability & Verification',
+    objectivesEn: [
+      'Handle every run failure mode: timeout, tool error, broken JSON, verify fail',
+      'Ensure every run ends with a reason and a trace',
+      'Meet the "production-ready" bar: no crashes, no hangs, no silence',
+    ],
+    sectionEn: [
+      {
+        headingEn: 'WHY — "works" ≠ "reliable"',
+        bodyEn: `A demo working once is easy. Reliable = working correctly UNDER BAD CONDITIONS: the LLM returns garbage, a tool times out, a file is missing, budget runs out. Reliability is what turns a "toy" into a "system".
+
+The bar: every run — success or failure — ends WITH A REASON and WITH A TRACE. No unexplained crash, no infinite hang, no silence.`,
+      },
+      { headingEn: 'HOW — the fully "armored" loop', bodyEn: 'Every branch has an outcome: llm_error → bounded retry; bad_decision → the LLM self-corrects; verify_failed → keeps working; no_progress/timeout → graceful stop. No path leads to a silent crash.' },
+      {
+        headingEn: 'The "production-ready" checklist',
+        tableEn: {
+          headerEn: ['Check', 'Pass criteria'],
+          rowsEn: [
+            ['No crashes', 'Every exception wrapped into an error observation/result — no raw stack traces to the user'],
+            ['No hangs', 'Every call has a timeout; the loop has a budget — no path runs forever'],
+            ['No silence', 'Every outcome writes trace + finish reason — debuggable later'],
+            ['Has verify', 'final_answer not trusted — evidence checked before DONE'],
+            ['Has budget', 'iterations + wall-clock + retries + tokens all bounded'],
+          ],
+        },
+      },
+      {
+        headingEn: 'FAILURE — "almost reliable"',
+        bodyEn: `- LLM down → the loop crashes instead of finish("FAILED") — the trace is lost.
+- verify only checks "did the agent say done" → false success slips through.
+- One forgotten wrap (e.g. build_messages throws) → a rare crash, hard to reproduce.
+- Stopping without recording a reason → a "vanished run" with no explanation.`,
+      },
+      { headingEn: 'PRACTICE', bodyEn: 'Labs CLI-08 (container lifecycle) + CLI-10: check that a run has full "armor" — timeout, verify, trace, cleanup.' },
+    ],
+    quizEn: [
+      {
+        promptEn: 'How does "reliable" differ from "works"?',
+        optionsEn: [
+          'Same thing',
+          'Reliable = works correctly under BAD conditions (LLM garbage, timeouts, budget exhaustion) — every run ends with reason + trace',
+          'Runs faster',
+          'More features'],
+        explanationEn: 'Demo = the happy path. Production = every bad path has a defined outcome.',
+      },
+      {
+        promptEn: 'The LLM returns broken JSON at iteration 5. A reliable system?',
+        optionsEn: [
+          'Crashes',
+          'Records a bad_decision observation → the LLM sees it next round and self-corrects; too many → finish with reason',
+          'Uses it anyway',
+          'Ignores it'],
+        explanationEn: 'Error as data: broken → observation → self-recovery; fails only past the retry threshold.',
+      },
+      {
+        promptEn: 'The minimum bar for "every run ends properly"?',
+        optionsEn: [
+          'Always DONE',
+          'Ends with a clear status (DONE/FAILED/TIMEOUT/STALLED) + reason + trace — even on failure',
+          'Runs fast',
+          'No logging'],
+        explanationEn: 'A failure with reason + evidence = debuggable. A "run that vanishes without a trace" is unacceptable.',
+      },
+      {
+        promptEn: 'Wrapping try/except around the executor alone is enough safety.',
+        explanationEn: 'You need MULTIPLE wrap points: llm.ask, build_messages, verifier — each can blow up, each error its own outcome.',
+      },
+    ],
+    conceptEn: [
+      { definitionEn: 'The system handles bad conditions correctly — not just the happy path.' },
+      { termEn: 'Graceful degradation', definitionEn: 'Failing gracefully with reason + trace, instead of crash/hang/silence.' },
+      { definitionEn: 'Why a run ended: DONE/FAILED/TIMEOUT/STALLED — mandatory.' },
+      { definitionEn: 'Multiple stacked protection layers — timeout + retry + verify + budget.' },
+    ],
+    projectConnectionEn: 'This is the harness\'s final "armor layer": every failure mode has a defined outcome. Achieved = your agent runs on real tasks without hanging or silent-crashing.',
+  },
+
+  'm8-l3': {
+    titleEn: 'Testing & Benchmarking',
+    objectivesEn: [
+      'Build a 3-tier test suite for the harness: unit, integration, E2E',
+      'Run a quantitative benchmark and read the report',
+      'Derive architectural improvements from failure patterns',
+    ],
+    sectionEn: [
+      {
+        headingEn: 'WHY — proving the system works',
+        bodyEn: `"I think it works" isn't engineering. Engineering = "here's a passing test suite + here's a benchmark report: 78% success, p50 latency 3.2s, 22% fails mostly timeout".
+
+This lesson turns the harness from "code I wrote" into "a system I can PROVE works" — and pinpoints exactly where to improve.`,
+      },
+      { headingEn: 'HOW — the 3-tier test suite', bodyEn: 'Unit verifies each part\'s logic; integration verifies contracts; E2E verifies the whole system on real tasks. Mock LLM at tiers 1-2, real LLM (or recorded) at tier 3.' },
+      {
+        headingEn: 'From report → architecture decisions',
+        bodyEn: `A benchmark report isn't just numbers — it's a DIAGNOSIS:
+
+- Low success + many "timeout" → raise budget OR slow tools → optimize.
+- Many "unknown_tool" → unclear tool schema/descriptions → rewrite.
+- Many "verify_fail" → the agent claims done early → emphasize verify in the prompt, or a weak verifier.
+- High success but high tokens → redundant looping → no-progress cut earlier.
+
+Each failure type → a different architectural action. This is the loop: build → measure → diagnose → improve.`,
+      },
+      {
+        headingEn: 'FAILURE — testing/eval done wrong',
+        bodyEn: `- Testing only the happy path → production meets bad cases for the first time.
+- Benchmark tasks overlapping prompt examples → "memorized", fake numbers.
+- No baseline measured before optimizing → can't tell if changes helped.
+- Report has numbers but no failure classification → know it's "bad" without knowing "what to fix".`,
+      },
+      { headingEn: 'PRACTICE', bodyEn: 'Lab CLI-10: run eval on the simulated harness + read the report; lab-py-test-tool: write unit tests for the executor.' },
+    ],
+    quizEn: [
+      {
+        promptEn: 'Why does the integration tier use a mock LLM (ScriptedLLM)?',
+        optionsEn: [
+          'Cheaper',
+          'Testing the contract between components DETERMINISTICALLY — a real LLM is random and unrepeatable for testing wiring logic',
+          'Mocks are more accurate',
+          'No reason'],
+        explanationEn: 'Integration tests verify the WIRING — they need an LLM returning a fixed script, not a real model.',
+      },
+      {
+        promptEn: 'Benchmark shows 70% of failures are "timeout". The right improvement?',
+        optionsEn: [
+          'Switch models',
+          'A latency/budget problem — optimize slow tools or raise budget; failure type points at the fix',
+          'Add tests',
+          'Ignore it'],
+        explanationEn: 'Failure classification = diagnosis. Timeout → a time problem, not intelligence.',
+      },
+      {
+        promptEn: 'Why do you need a baseline before optimizing?',
+        optionsEn: [
+          'You don\'t',
+          'Without a "before" you can\'t know "after" is better — every improvement must be measured against a reference',
+          'Prettier',
+          'Mandatory'],
+        explanationEn: 'Optimization without baseline = a feeling. Measure → change → re-measure is engineering.',
+      },
+      {
+        promptEn: 'E2E tests should use a mock LLM for speed.',
+        explanationEn: 'E2E verifies the REAL system on real tasks — mocking at this tier defeats its purpose (unit/integration tiers mock).',
+      },
+    ],
+    conceptEn: [
+      { termEn: '3-tier test suite', definitionEn: 'Unit (mock deps) → integration (contracts) → E2E (real tasks).' },
+      { definitionEn: 'Metrics + failure classification → diagnosing where to improve.' },
+      { definitionEn: 'The "before" measurement to compare "after" — mandatory for any improvement claim.' },
+      { definitionEn: 'A cluster of same-type failures (timeout/wrong_tool/verify_fail) — pointing at the fix.' },
+    ],
+    projectConnectionEn: 'This is the final proof: test suite + benchmark + report = you ASSERT the harness works, know how well, and know where to fix.',
+  },
+
+  'm8-l4': {
+    titleEn: 'Engineering Review & Final Assessment',
+    objectivesEn: [
+      'Present and defend your system\'s architectural decisions',
+      'Review system code: dependencies, trade-offs, weak points',
+      'Self-assess engineering capability through a finished product',
+    ],
+    sectionEn: [
+      {
+        headingEn: 'WHY — engineering doesn\'t stop at "it works"',
+        bodyEn: `The final lesson isn't code — it's REVIEW. A real engineer must be able to EXPLAIN the system they built: why components were split this way, which trade-offs were accepted, where it will break at scale, which decisions they'd change if redoing.
+
+If you can't defend your decisions → you got lucky, you didn't necessarily design.`,
+      },
+      {
+        headingEn: 'WHAT — the self-review checklist',
+        bodyEn: `**Architecture:**
+- One responsibility per component? Clear boundaries?
+- Dependencies flow one direction (DAG)? Any cycles?
+- Contracts between parts small and stable?
+
+**Reliability:**
+- Every failure mode has an outcome? Every limit has a backstop?
+- Verify with objective evidence, or trusting claims?
+
+**Quality:**
+- Are the 3 test tiers sufficient? What does the benchmark prove?
+- Secrets safe? Config separated from code?
+- Trace sufficient to debug a failed run?`,
+      },
+      {
+        headingEn: 'Review questions you must be able to answer',
+        tableEn: {
+          headerEn: ['Question', 'The engineer\'s answer'],
+          rowsEn: [
+            ['Why separate Executor from Registry?', 'Lookup (data) differs from execution (behavior) — testable apart, adding tools doesn\'t touch the executor'],
+            ['Why doesn\'t verify ask the LLM?', 'A possibly-wrong source can\'t confirm itself — needs objective evidence'],
+            ['Why containers for tools?', 'Tool_calls are untrusted — isolate + limit + wipe clean'],
+            ['Accepted trade-off?', 'E.g.: verify adds a step → slower but prevents false success'],
+            ['Where does it break at scale?', 'Many parallel runs: state needs isolation, shared registry is fine'],
+          ],
+        },
+      },
+      {
+        headingEn: 'HOW — presenting an engineering review',
+        bodyEn: `1. **Architecture diagram** — draw components + data flow (like the harness-arch you have).
+2. **Design decisions** — each choice + the REASON + alternatives considered.
+3. **Failure analysis** — debug one real failure from a trace, present root cause + fix.
+4. **Evaluation results** — the benchmark report: success rate, failure patterns, metrics.
+5. **Limitations + future directions** — honestly: what's weak, what you'd improve next.`,
+      },
+      {
+        headingEn: 'FAILURE — a superficial review',
+        bodyEn: `- "It works" without proof — no tests, no benchmark.
+- Can't explain WHY a design was chosen → the code is accumulated luck, not decisions.
+- Hiding limitations → nobody believes the "good" part when the bad leaks.
+- Not knowing where it breaks at scale → you don't understand your own system.`,
+      },
+      {
+        headingEn: 'FINAL — you built an Agent Harness',
+        bodyEn: 'If you made it here: you have a modular agent system — tested, verified, traced, benchmarked — and you can EXPLAIN every decision. That is engineering.',
+      },
+    ],
+    quizEn: [
+      {
+        promptEn: '"Why does the verifier check evidence instead of asking the LLM if it\'s right?" — the correct answer?',
+        optionsEn: [
+          'The LLM is slow',
+          'A possibly-wrong source cannot confirm itself — verify needs objective evidence independent of the LLM',
+          'Prettier',
+          'Mandatory'],
+        explanationEn: 'Defending a decision = understanding the reason behind it, not just "following along".',
+      },
+      {
+        promptEn: 'The sign of a "lucky" build rather than a "designed" one?',
+        optionsEn: [
+          'The code runs',
+          'Can\'t explain the decisions/trade-offs — it works but you don\'t know why or where it\'ll break',
+          'Has comments',
+          'Has tests'],
+        explanationEn: 'Design = a chain of reasoned decisions. Unexplainable = accumulated luck.',
+      },
+      {
+        promptEn: 'A GOOD answer to "where will the system break at scale"?',
+        optionsEn: [
+          'It won\'t break',
+          'Pointing to specifics: shared state between runs, context limits, API rate limits — knowing weak points = understanding the system',
+          'More servers',
+          'Switch models'],
+        explanationEn: 'An engineer knows where their system breaks — "it won\'t" means you haven\'t thought about it.',
+      },
+      {
+        promptEn: 'A good review should hide limitations to make the product look better.',
+        explanationEn: 'Honesty about limitations = credibility. A review hiding the bad → loses trust entirely.',
+      },
+    ],
+    conceptEn: [
+      { definitionEn: 'Presenting + defending design decisions with reasons and evidence.' },
+      { definitionEn: 'The reason behind each choice — different from "following a tutorial".' },
+      { definitionEn: 'Stating clearly what was traded for what — a conscious decision.' },
+      { definitionEn: 'Debugging a real failure from a trace → root cause → fix → lesson.' },
+    ],
+    projectConnectionEn: 'Final milestone ms8: a complete harness + docs + tests + benchmark + you can DEFEND every decision. That is the course\'s graduation product.',
+  },
+};
+
+applyEn(m8Lessons, EN);

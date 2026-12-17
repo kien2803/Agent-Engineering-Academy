@@ -1,7 +1,9 @@
 import { useProgress, progressSnapshot } from '../store/useProgress';
+import { useLang } from '../store/useLang';
 import { curriculum } from '../engine/curriculum';
 import { lessonMastery, moduleCompletion, isModuleUnlocked } from '../engine/progress';
 import { labsForModule } from '../engine/labs';
+import { locModule, locLab } from '../engine/i18n';
 import { Icon } from '../components/Icon';
 
 const LEVELS = ['—', 'L1 Recognition', 'L2 Understanding', 'L3 Application', 'L4 Engineering'];
@@ -15,6 +17,7 @@ const LEVEL_DESC = [
 
 export function ProgressPage() {
   const snap = useProgress(progressSnapshot);
+  const lang = useLang(s => s.lang);
   const resetAll = useProgress(s => s.resetAll);
 
   return (
@@ -29,7 +32,8 @@ export function ProgressPage() {
         </table>
       </div>
 
-      {curriculum.map(m => {
+      {curriculum.map(rawM => {
+        const m = locModule(rawM, lang);
         const unlocked = isModuleUnlocked(m, snap);
         const done = moduleCompletion(m, snap);
         const authored = m.lessons.filter(l => l.hasContent);
@@ -64,7 +68,7 @@ export function ProgressPage() {
               </table>
             ) : <p className="small dim">Nội dung chưa được viết.</p>}
             {labsForModule(m.id).length > 0 && (
-              <div className="small dim">Labs: {labsForModule(m.id).map(l => `${l.title} — ${snap.labs[l.id]?.completed ? 'xong' : 'chưa'}`).join('; ')}</div>
+              <div className="small dim">Labs: {labsForModule(m.id).map(l => `${locLab(l, lang).title} — ${snap.labs[l.id]?.completed ? 'xong' : 'chưa'}`).join('; ')}</div>
             )}
           </div>
         );

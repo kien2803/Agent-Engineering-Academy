@@ -509,3 +509,464 @@ planner = get_planner(config["planner"])   # config quyết định chiến lư�
     projectConnection: 'Milestone ms3: bạn sẽ tự vẽ architecture + dựng skeleton repo với đúng layout này — src/, tests/, config, README — và dùng Registry (tools) + Adapter (LLM provider) làm hai pattern đầu tiên.',
   },
 ];
+
+// ── English translations ──────────────────────────────────────
+import { applyEn, type LessonEn } from './i18n';
+
+const EN: Record<string, LessonEn> = {
+  'm3-l1': {
+    titleEn: 'What is Software Engineering?',
+    objectivesEn: [
+      'Distinguish "code that runs" from "a system that can be maintained"',
+      'List non-functional requirements: maintainability, testability, observability',
+      'Recognize that every design decision is a trade-off, with no absolute answers',
+    ],
+    sectionEn: [
+      {
+        headingEn: 'WHY — programming ≠ software engineering',
+        bodyEn: `Writing a script that runs correctly once is programming. Software engineering begins when: code must live for 6 months, someone else (or future you) has to modify it, it runs in conditions you don't control, and "correct" isn't binary but a spectrum (correct enough, fast enough, cheap enough).
+
+AI is very good at generating code that "works once". The rest — structure, boundaries, debuggability, trade-offs — is your skill. That is why this course exists.`,
+      },
+      {
+        headingEn: 'WHAT — the pillars of an "engineered" system',
+        bodyEn: `- **Requirements**: what the system must do (functional) and how well it must do it (non-functional: latency, reliability, cost).
+- **Components & responsibilities**: each part does ONE thing, with a clear interface.
+- **Maintainability**: a stranger can read, understand, and modify it without breaking other parts.
+- **Testability**: each component can be verified in isolation.
+- **Observability**: you can see inside the system while it runs (logs, traces, metrics).
+- **Trade-offs**: every decision exchanges one quality for another — speed vs certainty, simplicity vs flexibility.`,
+      },
+      {
+        headingEn: 'Vibe coding vs engineering — the same requirement',
+        tableEn: {
+          headerEn: ['Situation', 'Vibe coding', 'Engineering'],
+          rowsEn: [
+            ['A tool call fails', '"AI, fix it"', 'Read the trace → locate the broken link → root cause → fix + test'],
+            ['Adding a feature', 'Patch it into the first place that works', 'Ask which component OWNS this responsibility'],
+            ['Choosing a design', 'The first thing that works', 'List options, evaluate trade-offs, record reasoning'],
+            ['"Done"', '"The demo runs"', 'Has tests, has logs, has a way to know when it\'s wrong'],
+          ],
+        },
+      },
+      {
+        headingEn: 'HOW — a real engineering process',
+        bodyEn: `1. **Understand requirements + constraints** before writing a line (what limits must the agent run within? how many tokens/calls?)
+2. **Sketch the architecture** on paper: which components, what responsibilities, which interfaces they communicate through.
+3. **Implement along boundaries** — each component independently testable.
+4. **Verify** — tests, traces, benchmarks; don't trust "it ran once".
+5. **Iterate** — a good system is continuously refactored.`,
+      },
+      {
+        headingEn: 'FAILURE — signs of an un-engineered system',
+        bodyEn: `- Fix one place, break three others (high coupling)
+- Nobody knows why the code was written this way (no recorded decisions)
+- Errors only surface when users complain (no observability)
+- "Don't touch that part, it's working" (no tests, no understanding)`,
+      },
+      { headingEn: 'PRACTICE', bodyEn: 'Lab CLI-01: navigate an unfamiliar repo through the terminal — the first step of "reading a system like an engineer".' },
+    ],
+    quizEn: [
+      {
+        promptEn: 'The core difference between programming and software engineering?',
+        optionsEn: [
+          'Engineering uses harder languages',
+          'Engineering cares about code living long: maintainable, testable, observable, readable by others — not just "it runs"',
+          'Engineering has more files',
+          'No difference'],
+        explanationEn: 'Running correctly once is probability; running correctly continuously under changing conditions is engineering.',
+      },
+      {
+        promptEn: 'What is a non-functional requirement?',
+        optionsEn: [
+          'A requirement about features',
+          'A requirement about the system\'s QUALITY: latency, reliability, cost, security',
+          'A cancelled requirement',
+          'A user requirement'],
+        explanationEn: '"The agent must respond in <30s, <50k tokens, not lose state on crash" — those are non-functional.',
+      },
+      {
+        promptEn: 'A "correct" design exists independently of context.',
+        explanationEn: 'Every design is a trade-off against constraints: a prototype needs speed, production needs reliability. "Correct" depends on the goal.',
+      },
+      {
+        promptEn: 'A system where people say "don\'t touch that part, it\'s working" suffers from what?',
+        optionsEn: [
+          'Too many tests',
+          'Missing tests + missing understanding + high coupling — unverifiable code makes people afraid to change it',
+          'Too much documentation',
+          'Too simple'],
+        explanationEn: 'Fear of refactoring = no test safety net and/or no understanding of data flow. That is technical debt made visible.',
+      },
+    ],
+    conceptEn: [
+      { definitionEn: 'What the system does vs how well it does it (latency, reliability, cost).' },
+      { definitionEn: 'How easily a stranger can understand, modify, and extend code without breaking other parts.' },
+      { definitionEn: 'A decision trading one quality for another — no choice is "free".' },
+      { definitionEn: 'The accumulated cost of quick-but-sloppy decisions — paid later as fear-of-change.' },
+    ],
+    projectConnectionEn: 'This whole course is "engineering an AI Agent Harness": each module adds one non-functional requirement — reliability (M5), isolation (M6), observability (M7) — into the same system.',
+  },
+
+  'm3-l2': {
+    titleEn: 'Components, Modules & Separation of Concerns',
+    objectivesEn: [
+      'Split a system by responsibility (concern), not by technology type',
+      'Design interfaces between components: small, stable contracts',
+      'Evaluate coupling (interdependence) and cohesion (internal unity)',
+    ],
+    sectionEn: [
+      {
+        headingEn: 'WHY',
+        bodyEn: `A 10,000-line single file is unreadable — the human brain holds ~7 things at once. Splitting into components is how we "trick" complexity: each part small enough to fully understand, joined by thin interfaces.
+
+In the harness: the Planner owns "decide what to do", the Executor owns "run the tool", the Verifier owns "is the result correct". If the Planner runs tools itself, you just lost the ability to test the planner without touching the filesystem.`,
+      },
+      {
+        headingEn: 'WHAT',
+        bodyEn: `- **Component**: a unit with a clear responsibility + clear interface (module, class, service).
+- **Separation of concerns**: each concern (deciding, executing, storing, verifying) has one owner.
+- **Interface/contract**: what both sides commit to — params, return type, possible errors. Small + stable beats big + convenient.
+- **Coupling**: how much A depends on B's details. High = changing B breaks A.
+- **Cohesion**: how much the parts inside a component serve one purpose. High = the component is "about one thing".
+
+The principle: **high cohesion, low coupling**.`,
+      },
+      { headingEn: 'HOW — the harness component map (click for responsibilities)', bodyEn: 'Notice each node is ONE concern: Input takes the task, Loop orchestrates, Executor runs, Verifier checks, Logger records. Arrows = data contracts between them.' },
+      { headingEn: 'Thin interface vs a "leaky" interface', bodyEn: 'Every extra parameter or field the outside touches is a bond. Keep interfaces to 2-3 meaningful parameters; data passes through as dicts with clear schemas, not "everything that object has".' },
+      {
+        headingEn: 'Where the boundaries sit in the harness',
+        tableEn: {
+          headerEn: ['Two components', 'Contract via', 'If the boundary blurs'],
+          rowsEn: [
+            ['Loop ↔ LLM', 'prompt string ↔ decision dict', 'Loop parsing the LLM\'s free text = coupling to phrasing'],
+            ['Loop ↔ Executor', 'tool_call dict ↔ observation dict', 'Loop knowing specific tools = adding a tool means editing the loop'],
+            ['Executor ↔ Tool', 'args dict ↔ result dict', 'Executor calling tool functions directly = no validation possible'],
+            ['Everything ↔ Logger', 'event dict → trace', 'Components printing themselves = scattered logs, no correlation'],
+          ],
+        },
+      },
+      {
+        headingEn: 'FAILURE — how wrong boundaries hurt',
+        bodyEn: `- The loop calls open() directly → can't substitute a fake file in tests; a "read the internet" tool call can't pass through.
+- The Verifier asks the LLM "is this result correct?" → verification depends on the very thing that might lie.
+- Splitting by technology TYPE (utils.py, helpers.py, misc.py) → every file does everything, nobody owns anything.`,
+      },
+      { headingEn: 'PRACTICE', bodyEn: 'Lab CLI-05: trace the planner/registry/executor/verifier boundaries in a real repo — identify which concern lives in which file.' },
+    ],
+    quizEn: [
+      {
+        promptEn: 'What does "high cohesion, low coupling" mean?',
+        optionsEn: [
+          'Many components, few files',
+          'Each component is internally unified around one purpose; components depend little on each other\'s details',
+          'Short code, many files',
+          'Everything in one class'],
+        explanationEn: 'High cohesion = the component is "about one thing". Low coupling = changing component A doesn\'t break B.',
+      },
+      {
+        promptEn: 'Why shouldn\'t the Verifier ask the LLM "is this result correct"?',
+        optionsEn: [
+          'The LLM is slow',
+          'Verification would depend on the very source that might be wrong — a verifier must check objective evidence (does the file exist? do tests pass?)',
+          'The LLM doesn\'t understand the question',
+          'It costs tokens — the only reason'],
+        explanationEn: 'The verifier\'s concern is ground truth. Using the LLM to verify the LLM = an unfalsifiable confirmation loop.',
+      },
+      {
+        promptEn: 'Splitting code into utils.py/helpers.py is good separation of concerns.',
+        explanationEn: 'That is splitting by TYPE, not by RESPONSIBILITY — the concerns are still mixed, just in different files.',
+      },
+      {
+        promptEn: 'The Executor reads an internal field of the Loop\'s state object directly. The problem?',
+        optionsEn: [
+          'No problem — it\'s fast',
+          'High coupling: changing the state structure breaks the Executor; access must go through a stable interface',
+          'Python does not allow it',
+          'It\'s slower'],
+        explanationEn: 'Touching implementation details = the two components are fused. A stable interface lets internals change without ripple effects.',
+      },
+    ],
+    conceptEn: [
+      { definitionEn: 'A distinct responsibility/area of interest: deciding, executing, verifying, recording.' },
+      { definitionEn: 'How much A depends on B\'s details — high = changing one side breaks the other.' },
+      { definitionEn: 'How much a component\'s parts serve a single purpose together.' },
+      { definitionEn: 'The communication surface both sides commit to: params, return type, errors — should be small and stable.' },
+    ],
+    projectConnectionEn: 'The harness-arch diagram in the Project Workspace is exactly the separation-of-concerns map you will build: each node one concern, each edge one data contract.',
+  },
+
+  'm3-l3': {
+    titleEn: 'Dependencies & Data Flow',
+    objectivesEn: [
+      'Read a system\'s dependency graph',
+      'Distinguish data flow (where data goes) from control flow (who calls whom)',
+      'Trace a value across a repo to answer "where did it come from"',
+    ],
+    sectionEn: [
+      {
+        headingEn: 'WHY',
+        bodyEn: `When an agent produces wrong output, the question isn't "which file is wrong" but "which links did the data pass through, and which link first bent it?". That is data flow.
+
+And when you want to change the executor: "what will break?" — that's the dependency graph: who depends on the executor, whom does the executor depend on.`,
+      },
+      {
+        headingEn: 'WHAT',
+        bodyEn: `- **Dependency**: A needs B to work (imports, calls, reads B's config). A depends on B.
+- **Dependency graph**: the graph of dependency arrows — must be a DAG (no cycles); a cycle = a broken design.
+- **Data flow**: the path DATA takes through components — task → prompt → decision → args → observation → answer.
+- **Control flow**: who CALLS whom, who decides the order — the loop calls the executor, the executor calls tools.
+- The two usually run in the same direction but not always: the observation flows BACKWARD from the tool to the loop.`,
+      },
+      { headingEn: 'HOW — the harness dependency graph (one direction)' },
+      { headingEn: 'Tracing a value: "42" travels from disk to the answer', bodyEn: 'When output is wrong, you set a "checkpoint" at each arrow: was the file read correctly? → is the dict right? → does the prompt contain it? → is the answer formatted right?' },
+      {
+        headingEn: 'FAILURE — dependencies flowing backward',
+        bodyEn: `tools.py imports loop.py "for convenient logging" → circular. Then: can't test a tool alone, changing the loop risks breaking tools, build order gets complicated.
+
+Rule: dependencies only flow FROM orchestration TO detail — the loop depends on tools; tools never know the loop exists.`,
+      },
+      {
+        headingEn: 'PRACTICE — tracing data flow in a real repo',
+        bodyEn: `Facing an unfamiliar repo, don't read files top to bottom. Ask:
+1. Where does input come in? (entry point)
+2. Where does that value go? (follow variables through functions)
+3. Where is output produced? (return/print/write)
+4. Who calls this function? (grep the name)
+
+Lab CLI-05 has you practice exactly this process on a mini harness repo.`,
+      },
+    ],
+    quizEn: [
+      {
+        promptEn: 'How does data flow differ from control flow?',
+        optionsEn: [
+          'No difference',
+          'Data flow = the path data takes; control flow = the order of who calls whom',
+          'Data flow is the loop',
+          'Control flow is JSON'],
+        explanationEn: 'Two different lenses on the same system: where data goes vs who issues commands.',
+      },
+      {
+        promptEn: 'Why must the harness dependency graph be a DAG (no cycles)?',
+        optionsEn: [
+          'Cycles are slow',
+          'Circular dependencies = no component stands alone, nothing testable in isolation, ambiguous init order',
+          'DAGs look nicer',
+          'Python forbids cycles'],
+        explanationEn: 'Circular dependency = nothing initializes cleanly before anything else. A DAG has a "bottom" to test upward from.',
+      },
+      {
+        promptEn: 'The agent returns a wrong answer. By data flow, the first step is?',
+        optionsEn: [
+          'Fix the answer-generation part',
+          'Find the FIRST link where data deviates from expectation — read observations/prompt in the trace',
+          'Run it again',
+          'Switch the LLM model'],
+        explanationEn: 'Errors propagate along the data flow — fixing the last link doesn\'t cure the root at the first.',
+      },
+      {
+        promptEn: 'The observation flows backward from tool to loop — so data flow and control flow always go the same direction.',
+        explanationEn: 'Control: the loop calls the tool. Data: the observation returns backward. The directions are independent — this is an example of them opposing.',
+      },
+    ],
+    conceptEn: [
+      { definitionEn: 'The dependency graph must be acyclic — it needs a "bottom" to build and test upward from.' },
+      { definitionEn: 'The path data takes through links, changing shape at each step.' },
+      { definitionEn: 'Who calls whom, in what order — distinct from the path data takes.' },
+      { definitionEn: 'Following a value through functions/files to locate where it deviates.' },
+    ],
+    projectConnectionEn: 'You just saw the harness dependency graph: the loop at the center orchestrating, every component depending one-directionally. You will draw it yourself in milestone ms3.',
+  },
+
+  'm3-l4': {
+    titleEn: 'State Management & System Lifecycle',
+    objectivesEn: [
+      'Describe the state lifecycle: init → mutate → persist → restore',
+      'Distinguish in-memory state vs persistent state and when each is needed',
+      'Understand state transitions — valid vs invalid states of a run',
+    ],
+    sectionEn: [
+      {
+        headingEn: 'WHY',
+        bodyEn: `An agent run has a lifecycle: initialize → loop through steps → end (success / fail / timeout). Each step reads and writes state. If you don't model state and its lifecycle, you'll meet: runs "hanging" in RUNNING forever, resuming after a crash with garbage state, two runs overwriting each other.
+
+State is the only thing that turns "a series of independent requests" into "a journey with memory".`,
+      },
+      {
+        headingEn: 'WHAT',
+        bodyEn: `- **State**: the dataset representing the current situation — {task, plan, observations, status, i}.
+- **State transition**: a run changes state on events — IDLE → RUNNING → (TOOL_CALL → OBSERVE)* → DONE | FAILED | TIMEOUT.
+- **In-memory state**: fast, dies with the process — enough for a single run.
+- **Persistent state**: written to file/db — needed for resume, audit, debugging after the process dies.
+- **Sync update**: write then continue — simple. **Async update**: deferred/batched writes — faster but a crash can lose the last records.
+- **Lifecycle**: created → initialized → running → terminating → destroyed — each phase has its own job (init state, run, flush log, cleanup).`,
+      },
+      { headingEn: 'HOW — the state machine of an agent run' },
+      { headingEn: 'State transitions in code', bodyEn: 'Modeling state + transitions explicitly turns "weird code failing at runtime" into "an invalid event for this state" — detected early instead of propagating wrongly.' },
+      {
+        headingEn: 'In-memory vs persistent state',
+        tableEn: {
+          headerEn: ['Need', 'In-memory', 'Persistent (file/db)'],
+          rowsEn: [
+            ['During a running run', 'Right — fast, simple', 'Overkill — writing every step is slow'],
+            ['Resume after a crash', 'No — everything lost', 'Needed — reload the state'],
+            ['Audit/debug after a run', 'No — gone when the process dies', 'Needed — trace.jsonl'],
+            ['Sharing across processes', 'No', 'Needed'],
+          ],
+        },
+      },
+      {
+        headingEn: 'FAILURE — unmanaged state',
+        bodyEn: `- Async flush loses the last few events on crash → the trace is missing exactly where you need to debug.
+- A state object mutated from many places → nobody knows the current "true" value (race).
+- An old run left at status RUNNING after a crash → the system thinks it's still alive (needs heartbeat/timeout).`,
+      },
+      { headingEn: 'PRACTICE', bodyEn: 'Predict lab: read code with state transitions and predict the final state — the skill of "running the state machine in your head".' },
+    ],
+    quizEn: [
+      {
+        promptEn: 'When do you NEED persistent state instead of in-memory?',
+        optionsEn: [
+          'Always',
+          'When you need resume-after-crash, post-run audit, or sharing between processes',
+          'When you want speed',
+          'Never'],
+        explanationEn: 'In-memory suffices for one run; persist when values must outlive the process.',
+      },
+      {
+        promptEn: 'Why model state transitions (IDLE→RUNNING→DONE...) instead of free-form variables?',
+        optionsEn: [
+          'It looks nicer',
+          'Invalid events are caught AT the boundary (tool_call after DONE → raise) instead of letting garbage state spread',
+          'It is faster',
+          'Required by Python'],
+        explanationEn: 'An invalid transition = an early, local error. Free-form state = a late error, somewhere else.',
+      },
+      {
+        promptEn: 'Writing the trace via async batching is always safe for debugging.',
+        explanationEn: 'A crash mid-batch → you lose exactly the last events containing the error. Trade-off: sync-flush on important events.',
+      },
+      {
+        promptEn: 'An agent run crashes abruptly; on restart you find status="RUNNING" in state.json. This is?',
+        optionsEn: [
+          'No problem',
+          'Stale state — the run died but the system thinks it lives; needs a timeout/heartbeat marking it FAILED',
+          'A JSON error',
+          'Just restart again'],
+        explanationEn: 'The lifecycle wasn\'t closed cleanly → zombie state. Production needs a "lease": a run that doesn\'t report in T seconds → FAILED.',
+      },
+    ],
+    conceptEn: [
+      { definitionEn: 'An event moves the system to the next valid state — an invalid transition = an early error.' },
+      { definitionEn: 'The phases of a run: init → running → terminating → destroyed.' },
+      { definitionEn: 'State outliving the process — file/db; needed for resume and audit.' },
+      { termEn: 'Stale/zombie state', definitionEn: 'State from a dead run that looks alive — needs a timeout/lease.' },
+    ],
+    projectConnectionEn: 'The harness\'s State component is exactly this state machine: receive events, transition, persist a snapshot to state.json, resume when needed. You will implement it in Module 5.',
+  },
+
+  'm3-l5': {
+    titleEn: 'Repository Structure & Design Patterns',
+    objectivesEn: [
+      'Read the structure of a standard Python repository',
+      'Recognize and use 3 patterns: Registry, Adapter, Strategy',
+      'Have a "getting to know a new repo" process in 15 minutes',
+    ],
+    sectionEn: [
+      {
+        headingEn: 'WHY',
+        bodyEn: `Repository structure is the "city map" of a codebase. A standard repo lets you guess where a file lives before opening it; a messy repo forces you to read everything.
+
+And design patterns are the engineer's "shorthand": saying "this is a Registry" instantly communicates lookup-by-name, instead of explaining for ten lines.`,
+      },
+      {
+        headingEn: 'WHAT — anatomy of a standard repo',
+        bodyEn: `\`\`\`
+project/
+  pyproject.toml      # metadata + dependencies — the "birth certificate"
+  README.md           # the first thing to read
+  .env.example        # required env vars (no real values)
+  .gitignore          # what not to commit
+  src/package/        # main source code
+    __init__.py
+    main.py           # entry point
+    core/  tools/  adapters/
+  tests/              # mirrors src structure
+  docs/               # docs, ADRs
+\`\`\`
+
+The entry point = where the program STARTS (main.py / __main__.py / a CLI command). Finding it = finding the thread to trace everything.`,
+      },
+      { headingEn: 'HOW — the three patterns you\'ll use in the harness', bodyEn: 'Registry = "get something by name". Adapter = "translate an outside interface into an inside one". Strategy = "choose the approach at runtime". All three serve one purpose: concentrating change-points in one place.' },
+      {
+        headingEn: 'The 15-minute process for a new repo',
+        tableEn: {
+          headerEn: ['Step', 'Do what', 'Learn what'],
+          rowsEn: [
+            ['1', 'tree / ls', 'Size, layout, which directories matter'],
+            ['2', 'cat README + pyproject.toml', 'Purpose, dependencies, entry point'],
+            ['3', 'Find the entry point', 'main.py / __main__.py — the thread to trace'],
+            ['4', 'grep "def " + "class "', 'A map of functions/components'],
+            ['5', 'Read one use-case along data flow', 'From entry → through components → output'],
+            ['6', 'Read the tests', 'How the system is EXPECTED to behave'],
+          ],
+        },
+      },
+      {
+        headingEn: 'FAILURE — patterns in the wrong place',
+        bodyEn: `- A Registry when there are only 2 options → an if/else dict works too; don't over-engineer.
+- An Adapter so thin it only renames → a layer adding no value.
+- Strategy when there's only one strategy → premature abstraction. Patterns answer "how easy will change be" — if nothing changes, they're pure cost.`,
+      },
+      { headingEn: 'PRACTICE', bodyEn: 'Two labs: CLI-02 builds a standard repo skeleton from zero; CLI-05 investigates an existing harness repo — applying the 15-minute process.' },
+    ],
+    quizEn: [
+      {
+        promptEn: 'The first file to read when opening an unfamiliar repo?',
+        optionsEn: ['The largest file', 'README.md + pyproject.toml — purpose, deps, entry point', 'The first test', 'The alphabetically-first file'],
+        explanationEn: 'README + metadata give overall context before diving into code.',
+      },
+      {
+        promptEn: 'What problem does the Adapter pattern solve?',
+        optionsEn: [
+          'Runs faster',
+          'The external interface (a provider\'s API) differs from the internal one you want — the adapter translates, keeping your code clean and the provider swappable',
+          'Saves memory',
+          'Creates a new class'],
+        explanationEn: 'LLMClient is YOUR interface; OpenAIAdapter translates their API into it. Changing providers = changing adapters, never touching the loop.',
+      },
+      {
+        promptEn: 'What is the Registry pattern in the harness?',
+        optionsEn: [
+          'One large class',
+          'A dict {name: function/schema} so the executor looks up tools by the name the LLM returns — no per-tool hardcoded if/else',
+          'A database',
+          'A config file'],
+        explanationEn: 'Registry = lookup-by-name. Adding a tool = adding an entry, no executor changes.',
+      },
+      {
+        promptEn: 'Using Strategy/Adapter for everything is always good design.',
+        explanationEn: 'A pattern is a cost paid for changeability. With no change-point → premature abstraction = noise.',
+      },
+      {
+        promptEn: 'To swap the LLM provider (OpenAI → Anthropic) in the harness, which design hurts least?',
+        optionsEn: [
+          'if provider == "openai" scattered everywhere',
+          'An LLMClient interface + one adapter per provider — write a new adapter, never touch the loop',
+          'Rewrite the loop',
+          'Call the API directly everywhere'],
+        explanationEn: 'That is precisely why adapters exist: change concentrated in one place — the new adapter class.',
+      },
+    ],
+    conceptEn: [
+      { definitionEn: 'Where the program starts running — the thread to trace the whole system.' },
+      { definitionEn: 'Look up an implementation by name — dict {name: fn}; adding a tool doesn\'t change callers.' },
+      { definitionEn: 'Translates an external interface into a stable internal one.' },
+      { definitionEn: 'Choose the algorithm/approach at runtime — change via config, not code.' },
+    ],
+    projectConnectionEn: 'Milestone ms3: you will draw the architecture yourself + scaffold a repo skeleton with exactly this layout — src/, tests/, config, README — using Registry (tools) + Adapter (LLM provider) as your first two patterns.',
+  },
+};
+
+applyEn(m3Lessons, EN);

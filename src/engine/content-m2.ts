@@ -728,3 +728,601 @@ async def execute_all(calls):
     projectConnection: 'Executor của harness nâng cấp ở Module 5 sẽ dùng gather để chạy song song nhiều tool call LLM sinh ra, và wait_for để timeout từng cái — đúng pattern của bài này.',
   },
 ];
+
+// ── English translations ──────────────────────────────────────
+import { applyEn, type LessonEn } from './i18n';
+
+const EN: Record<string, LessonEn> = {
+  'm2-l1': {
+    titleEn: 'Variables, Data Types & Collections',
+    objectivesEn: [
+      'Use the right data type for each kind of information in agent state',
+      'Distinguish mutable vs immutable and the debugging consequences',
+      'Model state/registry/observations with dicts and lists',
+    ],
+    sectionEn: [
+      {
+        headingEn: 'WHY — why is data type an architectural decision?',
+        bodyEn: `Every variable in the harness is a promise about the shape of data. When the LLM returns a decision, it is a JSON string — you must parse it into a dict before use. When the executor records an observation, it is a dict inside a list. Pick the wrong structure (e.g. storing observations as a string instead of a list) → every place that reads it has to work around the mistake.
+
+Beginners learn the syntax \`x = 5\`. Engineers ask: "where does this data live, who reads it, who writes it, which shape minimizes confusion?"`,
+      },
+      {
+        headingEn: 'WHAT — the data types you actually use',
+        bodyEn: `- **Numbers** (\`int\`, \`float\`): iteration counts, timeouts, token usage
+- **Strings** (\`str\`): task, prompt, tool names, file contents — immutable
+- **Booleans** (\`bool\`): ok/success flags in tool results
+- **None**: "no value" — different from empty string or 0
+- **List** (\`[]\`): ordered, mutable sequence — observations, plan steps, history
+- **Dict** (\`{}\`): key→value mapping — state, tool_call, config, registry
+- **Tuple** (\`()\`): fixed sequence — usually for multi-part return values
+- **Set** (\`{}\`): unique collection — tools already called, tags
+
+The 80/20 rule for the harness: state = dict, observations = list, registry = dict of functions, tool_call = dict.`,
+      },
+      { headingEn: 'HOW — mutable vs immutable through agent state', bodyEn: 'Read the comments carefully — this is the most common source of "ghost" bugs in new code.' },
+      {
+        headingEn: 'Choosing structures for harness parts',
+        tableEn: {
+          headerEn: ['Data', 'Right structure', 'Why not the others'],
+          rowsEn: [
+            ['Agent state (task, iteration, plan)', 'dict', 'Named access is clear; a list forces remembering positions — error-prone'],
+            ['Observations', 'list of dict', 'Has time ordering, appendable; concatenated strings lose structure'],
+            ['Tool registry', 'dict {name: function}', 'O(1) lookup by name; a list must be scanned'],
+            ['Tool call from LLM', 'dict {type, tool, args}', 'A contract with a schema; tuples have no field names'],
+            ['Config (settings.json)', 'dict', 'Maps 1-1 to JSON read/write'],
+          ],
+        },
+      },
+      {
+        headingEn: 'FAILURE — classic mutable bugs',
+        bodyEn: `Mutable default argument: \`def step(state, obs=[])\` — the list is created ONCE at function definition and shared across every call → this run's observations leak into the next. Correct: \`def step(state, obs=None): obs = obs or []\`.
+
+Shallow copy: \`new_state = state.copy()\` only copies the outer layer — nested dicts/lists are still shared. Use \`copy.deepcopy\` when you need an independent snapshot.`,
+      },
+      {
+        headingEn: 'PRACTICE — project connection',
+        bodyEn: 'Open the lab below: you will manipulate the state dict + observations list of an agent run — the same structures you will code in the harness.',
+      },
+    ],
+    quizEn: [
+      {
+        promptEn: 'The best structure for a Tool Registry {tool name → function}?',
+        optionsEn: ['list', 'tuple', 'dict', 'set'],
+        explanationEn: 'Need lookup by name → dict. List/set have no keys, tuple is immutable.',
+        misconceptionEn: 'Registry = lookup by name. If you find yourself writing a for-loop to find a tool by name — that is a sign to use a dict.',
+      },
+      {
+        promptEn: 'Assigning `ctx = state` (state is a dict) then changing `ctx["x"] = 1` also changes `state`.',
+        explanationEn: 'Assignment only copies the REFERENCE — ctx and state point to the same dict. For independence you must copy.',
+      },
+      {
+        promptEn: 'Agent observations should be which structure?',
+        optionsEn: ['One long string concatenating results', 'A list of dicts/results in time order', 'A set of results', 'An int counting observations'],
+        explanationEn: 'Observations are ordered and appended each iteration → list. Strings lose structure, sets lose order.',
+      },
+      {
+        promptEn: 'Run A\'s state["observations"] "leaks" into run B after re-initialization. Likely cause?',
+        optionsEn: ['Python bug', 'A mutable default argument or a shared reference to the old list', 'The LLM remembered', 'Global variables self-reset'],
+        explanationEn: 'Classic evidence of shared mutable state — check default args and where the list was created.',
+      },
+    ],
+    conceptEn: [
+      { definitionEn: 'Types editable in place (list/dict/set) vs types that can only be re-created (str/int/tuple).' },
+      { definitionEn: 'A variable points to an object; assignment shares the object, it does not copy.' },
+      { definitionEn: 'A committed data shape — which keys a state dict has and their types.' },
+    ],
+    projectConnectionEn: 'The harness\'s State/Memory is a dict {task, plan, observations, iterations} — you will manipulate exactly this in the lab. Pick the wrong structure here and every other component has to hack around it.',
+  },
+
+  'm2-l2': {
+    titleEn: 'Conditions, Loops & Program Flow',
+    objectivesEn: [
+      'Write if/elif/else and loops with clear exit conditions',
+      'Explain why every agent loop needs max_iterations (a budget)',
+      'Use break/continue and guard clauses in the right places',
+    ],
+    sectionEn: [
+      {
+        headingEn: 'WHY',
+        bodyEn: `The Agent Loop is a while loop. All of an agent's operational "intelligence" — stopping when done, retrying on failure, giving up when out of budget — is if/else and loop conditions.
+
+Three questions determine a correct loop: **when does it stop? which state changes each iteration? what prevents it from running forever?** If you can't answer the third, you have an infinite loop burning API money.`,
+      },
+      {
+        headingEn: 'WHAT',
+        bodyEn: `- **if/elif/else**: branch on data. Check order matters — specific conditions first, general last.
+- **for**: iterate over a DEFINED sequence (list, range) — safe because it has an end.
+- **while**: loop until the condition is false — powerful but DANGEROUS if the condition never becomes false.
+- **break**: exit the loop immediately (found it → stop).
+- **continue**: skip the rest of the current iteration, go to the next (skip a bad element).
+- **Guard clause**: if bad_condition: return early — flattens code, avoids nested else.`,
+      },
+      { headingEn: 'HOW — an Agent Loop with all three safety conditions', bodyEn: 'Compare with the naive `while True` version from Module 1: this one has 3 layers of protection — a primary exit condition, a guard for strange input, and a hard budget.' },
+      { headingEn: 'The three stop points of a healthy loop' },
+      {
+        headingEn: 'FAILURE — infinite loops really do cost money',
+        bodyEn: `If the LLM never returns final_answer (vague prompt, tools always fail), while True runs forever — every iteration is an API call costing tokens. There are real cases: an agent left running overnight, a several-hundred-dollar bill the next morning.
+
+Rule: every while loop must have a variable that changes each iteration + a stop condition + a hard limit. Use break when "found it", continue to "skip this element".`,
+      },
+      {
+        headingEn: 'PRACTICE — looping through a multi-step plan',
+        bodyEn: `Modern agents don't just loop "ask the LLM" — they also loop through a **multi-step plan**: for step in plan. Same skill: for iterates a defined sequence (safe by default), while handles open-ended loops (needs a budget).
+
+The lab below has you implement a loop with a budget and a guard — the exact pattern of the harness's loop.py.`,
+      },
+    ],
+    quizEn: [
+      {
+        promptEn: 'Why is an agent loop written with `while` rather than `for`?',
+        optionsEn: [
+          'while is faster',
+          'The number of iterations is unknown in advance — it depends on the LLM\'s decisions; you only know the stop condition and the budget',
+          'for does not work with dicts',
+          'Because the LLM requires while'],
+        explanationEn: 'while = "loop until the condition is false" — the exact nature of an agent loop. for is for sequences of known length.',
+      },
+      {
+        promptEn: '`while True` with `if done: break` is safe enough for an agent loop.',
+        explanationEn: 'If `done` never becomes True (the LLM never returns final_answer), the loop runs forever. You also need max_iterations.',
+      },
+      {
+        promptEn: 'In the loop, a tool_call names a tool that does not exist in the registry. Correct action?',
+        optionsEn: [
+          'Crash immediately — a serious error',
+          'Record an error observation then continue — so the LLM sees the failure next iteration and tries another way',
+          'Repeat immediately without recording anything',
+          'Delete old observations'],
+        explanationEn: 'Error-as-observation = the agent recovers itself. Crash = lose the whole run; silence = the LLM never knows there was an error.',
+      },
+      {
+        promptEn: 'The check order inside one agent-loop iteration:',
+        optionsEn: ['Run the tool', 'Check budget/loop condition', 'Receive a decision from the LLM', 'Branch: final_answer or tool_call or invalid'],
+        explanationEn: 'Budget check → ask LLM → branch on decision → (if tool) execute → record observation → back to the check.',
+      },
+    ],
+    conceptEn: [
+      { definitionEn: 'An exit/skip condition placed at the top of a block — flattens code instead of nested else.' },
+      { termEn: 'Budget / max_iterations', definitionEn: 'A hard cap on loop iterations — the last resort against infinite loops burning resources.' },
+      { definitionEn: 'Something always true at the top of each iteration — if no variable changes, the loop never ends.' },
+    ],
+    projectConnectionEn: 'The Agent Loop in the harness is a while-loop with 3 safety layers: final_answer, a guard for strange decisions, and MAX_ITERATIONS. You will implement this exact structure in the lab.',
+  },
+
+  'm2-l3': {
+    titleEn: 'Functions & Modular Programming',
+    objectivesEn: [
+      'Write functions with clear contracts: params, return, side effects',
+      'Distinguish pure functions from side-effecting ones and why that matters for testing',
+      'Apply separation of responsibilities: one function, one job',
+    ],
+    sectionEn: [
+      {
+        headingEn: 'WHY',
+        bodyEn: `Your harness will have ~10 functions: parse_task, ask_llm, execute_tool, run_agent, verify... Each function is a "brick" that can be tested separately, replaced, reused.
+
+When the agent is wrong, you don't read 500 lines — you ask "which function owns this link?" and test it alone. That is only possible when each function has a clear responsibility and a clear contract.`,
+      },
+      {
+        headingEn: 'WHAT — anatomy of a good function',
+        bodyEn: `- **Signature**: name + params — conveys 80% of the purpose. \`execute_tool(registry, name, args)\` reads clearly.
+- **Return value**: one type, one meaning. Return a consistent \`{"ok": bool, ...}\` dict — not a string one day and None the next.
+- **Scope**: variables inside a function die when it ends. Outer (global/module) variables are readable but mutating them is a dangerous side effect.
+- **Pure function**: same input → same output, touches nothing outside. Easiest to test.
+- **Side effect**: reading files, calling APIs, writing logs, mutating outer dicts. Necessary but must be CONCENTRATED — gather into a few functions, don't scatter everywhere.`,
+      },
+      { headingEn: 'HOW — pure vs side-effect within the same tool', bodyEn: 'Separate the "deciding" part (pure: build_prompt, parse) from the "acting" part (side effects: read_file, ask_llm). All hard-to-test logic lives in a few thin mockable functions.' },
+      {
+        headingEn: 'Splitting responsibilities in the harness',
+        tableEn: {
+          headerEn: ['Function', 'SOLE responsibility', 'Pure?'],
+          rowsEn: [
+            ['build_prompt()', 'Assemble task+state+tools into a prompt string', 'Yes'],
+            ['ask_llm()', 'Call the API, return the raw response', 'No (network)'],
+            ['parse_decision()', 'Validate response → decision dict', 'Yes'],
+            ['execute_tool()', 'Look up registry, call tool, catch errors', 'No (tool side effects)'],
+            ['verify()', 'Compare claimed vs actual', 'Mostly'],
+          ],
+        },
+      },
+      {
+        headingEn: 'FAILURE — a function doing too much',
+        bodyEn: `Signs of a "fat" function: hard to name, needs comments splitting sections, a flag parameter like \`mode="a"|"b"\` doing two different jobs, different return types per branch.
+
+Consequence: can't test in isolation, fixing one branch breaks another. Cure: split into small functions by responsibility — \`run_agent\` orchestrates, it doesn't parse or make HTTP calls itself.`,
+      },
+      { headingEn: 'PRACTICE', bodyEn: 'The lab below asks you to read code and predict output — a direct check of your understanding of scope, return, and side effects.' },
+    ],
+    quizEn: [
+      {
+        promptEn: 'What is a pure function?',
+        optionsEn: [
+          'A function with no parameters',
+          'A function: same input → same output, touches no outside state/file/network',
+          'A function that returns quickly',
+          'A function with no if/else'],
+        explanationEn: 'Pure = deterministic + no side effects. Easiest to test, cacheable, safe to reuse.',
+      },
+      {
+        promptEn: 'Why separate build_prompt() (pure) from ask_llm() (API call)?',
+        optionsEn: [
+          'To make the code longer and more professional-looking',
+          'To test prompt generation without paying for API calls — the valuable logic lives in the pure part',
+          'Because Python requires it',
+          'No reason'],
+        explanationEn: 'This is the "functional core, imperative shell" principle: testable logic goes into pure functions; side effects live in a thin outer layer.',
+      },
+      {
+        promptEn: 'A function returning different types per branch (sometimes dict, sometimes None, sometimes string) is good design.',
+        explanationEn: 'The caller must if/else every return type — bugs at every call site. One function, one output "shape": return {"ok":...} consistently.',
+      },
+      {
+        promptEn: 'execute_tool() catches tool exceptions and returns an error dict instead of letting them blow up. Main reason?',
+        optionsEn: [
+          'Exceptions are slow',
+          'Turn errors into data (observations) for the loop/LLM to handle — keep the boundary between "tool failed" and "loop crashed"',
+          'To hide errors from the user',
+          'No reason'],
+        explanationEn: 'The executor\'s contract: always return a dict — the loop can\'t distinguish a tool error from its own crash.',
+      },
+    ],
+    conceptEn: [
+      { definitionEn: 'Same input → same output, no side effects — the ideal unit test target.' },
+      { definitionEn: 'A function interacting with the outside world: I/O, network, mutating shared state.' },
+      { definitionEn: 'Logic lives in pure functions; side effects in a thin outer shell.' },
+      { definitionEn: 'Name + params + return type: the interface callers rely on.' },
+    ],
+    projectConnectionEn: 'Each harness component is a function (later a class) with a contract: ask_llm(prompt)→decision, execute_tool(call)→observation, verify(result)→verdict. Consistent contracts = a composable system.',
+  },
+
+  'm2-l4': {
+    titleEn: 'Classes, Objects & Modules',
+    objectivesEn: [
+      'Package state + behavior into a class when standalone functions aren\'t enough',
+      'Use composition to assemble objects instead of inheritance',
+      'Organize code into modules/packages and import correctly',
+    ],
+    sectionEn: [
+      {
+        headingEn: 'WHY — when do you need a class?',
+        bodyEn: `When you catch yourself passing the same 3-4 variables through every function (\`state, registry, config, logger\`) — that's a sign they belong together in an object. A class = "a function with its own memory": state (attributes) + behavior (methods) packaged together.
+
+AgentHarness is a class because it has BOTH state (observations, budget) AND behavior (run, step). A Tool is a class when it needs its own config (timeout, retry) + behavior (execute).`,
+      },
+      {
+        headingEn: 'WHAT',
+        bodyEn: `- **Class** = the blueprint; **object/instance** = a concrete thing built from it.
+- **Attribute**: the object's data — \`self.observations\`.
+- **Method**: a function attached to an object, first param is \`self\`.
+- **Encapsulation**: keep internals inside; the outside only touches the interface (public methods).
+- **Composition**: an object CONTAINS other objects — a Harness has-a Registry, has-a Executor. More flexible than inheritance.
+- **Module**: a .py file; **package**: a directory with __init__.py. \`from registry import TOOLS\`.`,
+      },
+      { headingEn: 'HOW — composition assembling the harness', bodyEn: 'No inheritance here — only "A has-a B". This is how real systems are assembled: each component is a class with one responsibility, injected via __init__.' },
+      {
+        headingEn: 'Modules — splitting files by responsibility',
+        bodyEn: `When a file exceeds ~200-300 lines or covers multiple "topics", split into modules:
+
+\`\`\`
+harness/
+  __init__.py
+  loop.py      # AgentHarness
+  registry.py  # ToolRegistry
+  executor.py  # Executor
+  tools/       # real tools package
+    fs.py      # read_file, write_file
+    net.py     # http_get
+\`\`\`
+
+\`loop.py\` does \`from registry import ToolRegistry\` — dependencies flow one direction: loop → executor → registry → tools. If tools imports loop back → circular dependency — a sign of wrong boundaries.`,
+      },
+      {
+        headingEn: 'FAILURE — when NOT to use a class',
+        bodyEn: `A class with 1 method and no state = a function in disguise. \`class Helper: def do(self, x): return x*2\` — just write \`def do(x)\`.
+
+Conversely, deep inheritance (Agent → BaseAgent → BaseRunner → Object) makes data flow opaque — composition answers "has-a" more clearly than "is-a".`,
+      },
+      { headingEn: 'PRACTICE', bodyEn: 'Lab below: implement a Tool class + a registry with validation — a miniature of the harness\'s executor/registry.' },
+    ],
+    quizEn: [
+      {
+        promptEn: 'When should code be grouped into a class?',
+        optionsEn: [
+          'Always — OOP is the standard',
+          'When state and behavior belong together (an object "with memory")',
+          'When you have more than 2 functions',
+          'Never — functions are enough'],
+        explanationEn: 'Class = packaging state + behavior. No state → a plain function is simpler.',
+      },
+      {
+        promptEn: 'Executor receives the registry via __init__ (composition) instead of creating it. Benefit?',
+        optionsEn: [
+          'Saves memory',
+          'Test Executor with a fake registry; swap in a different registry without editing Executor — dependency injection',
+          'Required by Python',
+          'Runs faster'],
+        explanationEn: 'Injecting dependencies via __init__ = test with mocks + swap implementations. This is how the harness tests the executor without calling real tools.',
+      },
+      {
+        promptEn: 'tools.py importing loop.py while loop.py also imports tools.py is a fine design.',
+        explanationEn: 'Circular import — signals wrong component boundaries. Dependencies must flow one way: loop → executor → registry → tools.',
+      },
+      {
+        promptEn: 'Why does composition ("Harness has-a Executor") usually beat inheritance ("Harness is-a Executor")?',
+        optionsEn: [
+          'Composition runs faster',
+          'Clear responsibility boundaries, easy component swaps, testable parts — inheritance fuses two things into one',
+          'Inheritance does not exist in Python',
+          'No real reason'],
+        explanationEn: '"Has-a" is flexible: swap Executor for DockerExecutor without touching Harness. "Is-a" locks the relationship rigid.',
+      },
+    ],
+    conceptEn: [
+      { definitionEn: 'Hiding internal details; communicating through a public interface.' },
+      { definitionEn: '"Has-a" — an object containing other objects; a flexible alternative to inheritance.' },
+      { definitionEn: 'Passing dependencies through the constructor instead of self-creating — easy testing/swapping.' },
+      { definitionEn: 'Two modules importing each other — signals wrong design boundaries.' },
+    ],
+    projectConnectionEn: 'ToolRegistry and Executor in the harness are two composition classes: the Executor injects the Registry via __init__. The same model you code in this lab — same pattern, just more tools.',
+  },
+
+  'm2-l5': {
+    titleEn: 'Exception Handling & Error Management',
+    objectivesEn: [
+      'Use try/except/finally deliberately — catch the right error type at the right layer',
+      'Turn tool errors into observations so the agent recovers itself',
+      'Decide: retry vs return error vs stop — based on error type',
+    ],
+    sectionEn: [
+      {
+        headingEn: 'WHY',
+        bodyEn: `In an agent system, errors are not exceptional — they are the NORMAL path: missing files, API timeouts, the LLM returning broken JSON, a tool not in the registry. If every error is a crash, your agent lives about 3 minutes.
+
+The harness's pivotal design: **the executor never lets a tool exception escape** — it catches it, wraps it into an observation {"ok": false, "error": ...}, hands it back to the LLM. The LLM reads the error and tries another way. That is real "self-healing".`,
+      },
+      {
+        headingEn: 'WHAT',
+        bodyEn: `- **Exception**: an object signaling something abnormal, propagating up the call stack until someone catches it (or it crashes).
+- **try/except**: \`except SpecificError\` — catch the right kind; \`except Exception\` catches everything (dangerous if it swallows errors).
+- **finally**: always runs — closing files, releasing locks, error or not.
+- **Error propagation**: exceptions bubble up the call stack layer by layer — catch at the layer that KNOWS what to do with it.
+- **Error as data**: return {"ok": false, "error": msg} instead of raising — turn the incident into input for the decision layer.`,
+      },
+      { headingEn: 'HOW — the executor turns exceptions into observations', bodyEn: 'except order matters: specific first, general last (except Exception at the end). Each error type carries the info the LLM needs to act differently: unknown_tool includes the available tool list, timeout is marked retryable.' },
+      {
+        headingEn: 'Retry or not? — classifying errors',
+        tableEn: {
+          headerEn: ['Error', 'Type', 'Strategy'],
+          rowsEn: [
+            ['Timeout, network glitch, rate limit', 'Transient', 'Retry with backoff + a max attempt count'],
+            ['File not found, tool does not exist', 'Deterministic', 'No retry — return the error so the LLM changes approach'],
+            ['LLM returns broken JSON', 'Model', 'Retry with a corrected prompt + max retries'],
+            ['Bug in the harness code', 'Fatal', 'Stop, report — retrying only hides it'],
+          ],
+        },
+      },
+      {
+        headingEn: 'FAILURE — bare except swallows evidence',
+        bodyEn: `\`except: pass\` is a debugging crime: an error occurs, nobody knows, the system returns empty results and you lose 3 hours hunting a ghost.
+
+Rule: if you catch an exception, either handle it fully, LOG it and re-raise, or turn it into an error observation with detail. Never stay silent.`,
+      },
+      { headingEn: 'PRACTICE', bodyEn: 'Lab: implement execute_tool to contract — tool failures become structured observations, classified retryable.' },
+    ],
+    quizEn: [
+      {
+        promptEn: 'Why does the executor return {"ok": false, "error": ...} instead of letting the exception escape?',
+        optionsEn: [
+          'It looks nicer',
+          'So the error becomes data the LLM can read → the agent recovers itself instead of crashing the whole run',
+          'Exceptions cannot be used in loops',
+          'To hide the error'],
+        explanationEn: 'Error-as-data is a pillar of agent reliability: every incident becomes an observation → the LLM adjusts.',
+      },
+      {
+        promptEn: 'Where should except Exception go?',
+        optionsEn: [
+          'First — catches the most',
+          'Last — after the specific excepts, as a safety net',
+          'Never use it',
+          'Instead of all other excepts'],
+        explanationEn: 'excepts are checked in order — specific first. Putting Exception first swallows every error before its dedicated handling.',
+      },
+      {
+        promptEn: 'A tool call hits FileNotFoundError. Correct loop action?',
+        optionsEn: [
+          'Retry immediately 5 times',
+          'Stop the run',
+          'Return an error observation to the LLM — deterministic error, retrying with the same args fails identically',
+          'Ignore it, move to another tool'],
+        explanationEn: 'A missing file is deterministic — retrying changes nothing. The LLM needs to know so it can try another path or create the file.',
+      },
+      {
+        promptEn: '`except: pass` is acceptable when the error is "unimportant".',
+        explanationEn: 'Silently swallowing errors = losing evidence. At minimum log it; better, return an error observation with detail.',
+      },
+      {
+        promptEn: 'The LLM returns unparseable JSON. The MOST reasonable strategy?',
+        optionsEn: [
+          'Crash — bad prompt',
+          'Retry forever',
+          'Retry up to N times with an augmented prompt "return JSON matching the schema", then return an error observation',
+          'Ignore the response'],
+        explanationEn: 'A model error is transient-ish: bounded retry with a fixed prompt; if it still fails, error-as-data — no crash, no infinite loop.',
+      },
+    ],
+    conceptEn: [
+      { definitionEn: 'Returning errors as values instead of exceptions — the layer above decides how to handle them.' },
+      { definitionEn: 'Temporary failures (retryable) vs fixed failures (retry is useless).' },
+      { definitionEn: 'An exception travels up the call stack to the layer that catches it — pick the layer with context to handle it.' },
+      { definitionEn: 'The block that always runs after try — cleans up resources regardless of outcome.' },
+    ],
+    projectConnectionEn: 'This is the Tool Executor\'s core contract: every tool incident → observation {"ok": false, error, retryable}. This lab is literally the executor.py code of your harness.',
+  },
+
+  'm2-l6': {
+    titleEn: 'Files, JSON & Serialization',
+    objectivesEn: [
+      'Read/write text files safely (context manager, encoding)',
+      'Serialize/deserialize state via JSON and understand its limits',
+      'Design the config file and trace log for the harness',
+    ],
+    sectionEn: [
+      {
+        headingEn: 'WHY',
+        bodyEn: `Everything that "survives" one agent run goes through serialization: config read at startup, trace log written each step, a state snapshot saved for resume, the tool_call schema sent to the LLM — all JSON.
+
+JSON is the "common language" between Python and the world: APIs speak JSON, config files are JSON, LLM tool_calls are JSON. Mastering it = mastering the boundary between your program and the outside.`,
+      },
+      {
+        headingEn: 'WHAT',
+        bodyEn: `- **File I/O**: \`with open(path, 'r'/'w'/'a', encoding='utf-8') as f\` — with guarantees the file closes even on error.
+- **JSON types**: object→dict, array→list, string→str, number→int/float, true/false→bool, null→None.
+- **Serialize**: \`json.dumps(obj)\` → string; \`json.load(f)\` → object.
+- **JSON limits**: no sets, tuple→list, no datetime, no functions, keys are always strings.
+- **JSONL** (one JSON object per line): the standard format for traces/logs — appendable, streamable.`,
+      },
+      { headingEn: 'HOW — serializing agent run state', bodyEn: 'JSON\'s three roles in the harness: config (read in), trace (written out append-only), snapshot (two-way write/read for resume).' },
+      {
+        headingEn: 'FAILURE — what JSON cannot handle',
+        bodyEn: `\`json.dumps({"fn": print, "s": {1,2}})\` → TypeError. Functions, sets, datetimes, class instances cannot be serialized.
+
+Design consequence: **keep state "JSON-pure"** — only str/int/float/bool/None/list/dict. For complex objects, extract the needed fields into a dict before putting them in state. This is why the LLM's tool_call is designed as a plain dict.`,
+      },
+      {
+        headingEn: 'PRACTICE — why the trace is JSONL not JSON',
+        bodyEn: `A large JSON file must be fully read to parse; appending means re-writing the whole thing. JSONL (each line an independent object) allows: O(1) append with 'a', line-by-line streaming reads, filtering with grep/jq. Every serious logging system uses this form.
+
+In the lab you will write/read a real trace.jsonl of an agent run.`,
+      },
+    ],
+    quizEn: [
+      {
+        promptEn: 'Why use `with open(...)` instead of `f = open(...); f.close()`?',
+        optionsEn: [
+          'It is shorter',
+          'with guarantees the file closes even if an exception escapes midway — no resource leak',
+          'It is faster',
+          'with allows writing files'],
+        explanationEn: 'A context manager = automatic finally. An open file never closed = a leaked file descriptor.',
+      },
+      {
+        promptEn: 'json.dumps() can serialize every Python type (set, function, datetime).',
+        explanationEn: 'Only str/int/float/bool/None/list/dict. Keep state "JSON-pure" so snapshot/resume works.',
+      },
+      {
+        promptEn: 'Why does the harness trace log use JSONL instead of one JSON array?',
+        optionsEn: [
+          'JSONL is prettier',
+          'O(1) append per event + read/filter line by line without parsing the whole file',
+          'JSON arrays are invalid',
+          'Because the LLM requires it'],
+        explanationEn: 'Appending one line vs re-reading/re-writing the whole array — and one bad line does not corrupt the whole file.',
+      },
+      {
+        promptEn: 'resume() reads state.json but the file is corrupted mid-way (invalid JSON). Correct behavior?',
+        optionsEn: [
+          'Crash — corrupt data',
+          'Catch JSONDecodeError, log a warning, initialize default state — a fresh run',
+          'Ignore it, use anyway',
+          'Retry reading forever'],
+        explanationEn: 'Corrupt state = accept losing the old session, start clean, BUT you must log — silence loses evidence.',
+      },
+    ],
+    conceptEn: [
+      { definitionEn: 'Turning an in-memory object into a storable/transmittable form (JSON text).' },
+      { definitionEn: 'One JSON object per line — the append-only format for logs/traces.' },
+      { termEn: 'Context manager (with)', definitionEn: 'Guarantees resources are released even on error.' },
+      { definitionEn: 'Data containing only str/int/float/bool/None/list/dict — serializable.' },
+    ],
+    projectConnectionEn: 'The harness Logger/Tracer writes one JSONL line per event to trace.jsonl; the State component serializes to state.json for resume; config.json configures everything. Three JSON roles you just coded.',
+  },
+
+  'm2-l7': {
+    titleEn: 'Async/Await & Asynchronous Programming',
+    objectivesEn: [
+      'Explain the event loop conceptually: one thread, many interleaved tasks',
+      'Distinguish what async helps (parallel I/O) and what it does NOT (faster CPU)',
+      'Apply timeout and cancellation to tool calls',
+    ],
+    sectionEn: [
+      {
+        headingEn: 'WHY',
+        bodyEn: `Your agent calls 3 independent tools: read 2 files + call 1 API. Sequential: 100ms + 100ms + 300ms = 500ms. Parallel: 300ms. For an agent making dozens of I/O calls per run, this is the difference between 3 seconds and 30 seconds.
+
+But async does NOT make the CPU faster — it only fills WAITING time. Heavy computation still blocks. Understand the scope = use it in the right place.`,
+      },
+      {
+        headingEn: 'WHAT',
+        bodyEn: `- **Sync**: each call finishes before the next runs — simple, predictable.
+- **Event loop**: one thread coordinating many coroutines — when one "waits" (await I/O), the thread runs another.
+- **async def**: defines a coroutine — a function that can PAUSE at await.
+- **await**: "wait here, yield the thread to other work, come back when done".
+- **asyncio.gather**: run many coroutines concurrently.
+- **Timeout**: \`asyncio.wait_for\` — the safeguard for things that "might hang".`,
+      },
+      { headingEn: 'HOW — the event loop interleaving 3 coroutines on ONE thread' },
+      { headingEn: 'Async in the executor — parallel tool calls + timeout', bodyEn: 'The harness pattern: gather for fan-out (many tools at once), wait_for for per-call timeout, CancelledError for when the user/harness cancels a run midway.' },
+      {
+        headingEn: 'FAILURE — when async backfires',
+        bodyEn: `- **Forgetting await**: the coroutine never runs — "called it but nothing happened" = created a coroutine but forgot to await.
+- **await inside a sequential for**: \`for c in calls: await one(c)\` — sequential again! For parallelism you need gather.
+- **CPU-bound inside async**: heavy computation between two awaits locks the whole event loop — every other coroutine freezes.
+- **Async when not needed**: adds complexity (viral: callers of async must be async) for zero benefit with a single I/O.`,
+      },
+      { headingEn: 'PRACTICE', bodyEn: 'Predict lab: read async code and predict the output order — the skill of "running the event loop in your head" before real debugging.' },
+    ],
+    quizEn: [
+      {
+        promptEn: 'What does async/await speed up?',
+        optionsEn: [
+          'Heavy computation',
+          'Total time when there are many independent WAITING operations (I/O, network, disk)',
+          'Everything',
+          'Nothing'],
+        explanationEn: 'Async fills waiting time with other work. CPU-bound gains nothing — still one thread.',
+      },
+      {
+        promptEn: '`for c in calls: await run_tool(c)` runs the tools in parallel.',
+        explanationEn: 'await inside for = waits for each one to finish → sequential. Parallelism needs asyncio.gather (or create_task).',
+      },
+      {
+        promptEn: 'Why do tool calls need asyncio.wait_for / timeout?',
+        optionsEn: [
+          'For pretty code',
+          'A tool can hang (network, deadlock) — a timeout turns "hung forever" into an error observation',
+          'Python requires it',
+          'Saves memory'],
+        explanationEn: 'Like max_iterations for loops: timeout is a time budget per call — the bounded-execution principle.',
+      },
+      {
+        promptEn: 'Calling a coroutine but forgetting `await`. Result?',
+        optionsEn: [
+          'Immediate error',
+          'The coroutine is created but NEVER runs — "nothing happened", a silent bug that is hard to spot',
+          'Runs in the background',
+          'Runs twice'],
+        explanationEn: 'async def creates a coroutine object; only await/the event loop executes it. Symptom: "called it but no log appears".',
+      },
+      {
+        promptEn: 'In the event loop, one coroutine does 10s of heavy computation between two awaits. What happens to the others?',
+        optionsEn: [
+          'They run normally',
+          'They freeze for 10s — the event loop is ONE thread; coroutines only yield at await',
+          'They move to another thread',
+          'They get cancelled'],
+        explanationEn: 'Cooperative scheduling: no preemption — a CPU-greedy coroutine freezes the whole loop. Heavy CPU must go through a thread/process.',
+      },
+    ],
+    conceptEn: [
+      { definitionEn: 'One thread coordinating many coroutines — they yield to each other at each await (cooperative).' },
+      { definitionEn: 'A function that can pause at await — only runs when scheduled by the event loop.' },
+      { definitionEn: 'Runs multiple coroutines concurrently, waits for all — the fan-out pattern.' },
+      { definitionEn: 'Every operation has a limit: timeout per call, max_iterations per loop.' },
+    ],
+    projectConnectionEn: 'The harness\'s upgraded Executor in Module 5 will use gather to run the multiple tool calls an LLM emits in parallel, and wait_for to time out each one — this lesson\'s exact pattern.',
+  },
+};
+
+applyEn(m2Lessons, EN);

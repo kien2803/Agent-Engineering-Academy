@@ -5,6 +5,8 @@ import { projectComponents, projectMilestones } from '../engine/project';
 import { getLesson } from '../engine/curriculum';
 import { lessonPassed } from '../engine/progress';
 import { useProgress, progressSnapshot } from '../store/useProgress';
+import { useLang } from '../store/useLang';
+import { locComponent, locProjectMilestone } from '../engine/i18n';
 import { Icon } from '../components/Icon';
 
 // Project Workspace: the real Agent Harness. Component status is DERIVED
@@ -12,6 +14,9 @@ import { Icon } from '../components/Icon';
 
 export function ProjectPage() {
   const snap = useProgress(progressSnapshot);
+  const lang = useLang(s => s.lang);
+  const comps = projectComponents.map(c => locComponent(c, lang));
+  const milestones = projectMilestones.map(m => locProjectMilestone(m, lang));
 
   const compStatus = (id: string) => {
     const c = projectComponents.find(x => x.id === id)!;
@@ -38,7 +43,7 @@ export function ProjectPage() {
       <table className="tbl card" style={{ display: 'block', padding: '4px 8px' }}>
         <thead><tr><th>Component</th><th>Trách nhiệm</th><th>Inputs → Outputs</th><th>Bài dạy</th><th>Trạng thái</th></tr></thead>
         <tbody>
-          {projectComponents.map(c => (
+          {comps.map(c => (
             <tr key={c.id}>
               <td><strong>{c.name}</strong></td>
               <td className="small muted">{c.responsibility}</td>
@@ -54,8 +59,8 @@ export function ProjectPage() {
 
       <h2>Milestones</h2>
       <div className="grid c2">
-        {projectMilestones.map(ms => {
-          const comps = ms.componentIds.map(id => projectComponents.find(c => c.id === id)!.name);
+        {milestones.map(ms => {
+          const compNames = ms.componentIds.map(id => comps.find(c => c.id === id)!.name);
           const built = ms.componentIds.every(id => compStatus(id) === 'built');
           return (
             <div key={ms.id} className={`card mod-card ${built ? 'done' : ''}`}>
@@ -64,7 +69,7 @@ export function ProjectPage() {
                 <span className="pill">{ms.moduleId.toUpperCase()}</span>
               </div>
               <p className="small muted">{ms.description}</p>
-              <div className="small dim">Components: {comps.join(', ')}</div>
+              <div className="small dim">Components: {compNames.join(', ')}</div>
             </div>
           );
         })}

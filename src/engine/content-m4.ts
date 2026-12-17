@@ -470,3 +470,400 @@ Lab Python bên dưới cho bạn code hàm parse_decision chạy trên output L
     projectConnection: 'Đây là nửa còn lại của LLM Client: adapter gọi API (bài trước) + parser validate decision (bài này) = một component nhận prompt trả decision-an-toàn.',
   },
 ];
+
+// ── English translations ──────────────────────────────────────
+import { applyEn, type LessonEn } from './i18n';
+
+const EN: Record<string, LessonEn> = {
+  'm4-l1': {
+    titleEn: 'Internet, HTTP & REST Fundamentals',
+    objectivesEn: [
+      'Describe the lifecycle of an HTTP request: method → headers → body → status → response',
+      'Read status codes by class (2xx/3xx/4xx/5xx) and react correctly to each',
+      'Explain REST conventions and why JSON is the default format',
+    ],
+    sectionEn: [
+      {
+        headingEn: 'WHY',
+        bodyEn: `When your agent calls the LLM, it makes an HTTP POST. When a tool reads an external API, it makes an HTTP GET. HTTP is the "base protocol" — everything else (REST, LLM APIs, webhooks) is just a convention built on top.
+
+Understanding HTTP = understanding 90% of integration errors: 401 is auth, 429 is rate limit, 500 is the server, timeout is network. Without it, every error is a mystery; with it, every error is a diagnosis.`,
+      },
+      {
+        headingEn: 'WHAT — anatomy of a request/response',
+        bodyEn: `**Request** = 4 parts:
+- **Method**: the verb — GET (read), POST (create/invoke an action), PUT/PATCH (update), DELETE (remove)
+- **URL**: the resource address — \`https://api.openai.com/v1/chat/completions\`
+- **Headers**: metadata — \`Authorization: Bearer <key>\`, \`Content-Type: application/json\`
+- **Body**: the payload — JSON of the task/messages (usually only POST/PUT)
+
+**Response** = status code + headers + body. The status code's CLASS matters more than the exact number.`,
+      },
+      {
+        headingEn: 'Status codes by class — and the right reaction',
+        tableEn: {
+          headerEn: ['Class', 'Meaning', 'Examples', 'Agent reaction'],
+          rowsEn: [
+            ['2xx', 'Success', '200 OK, 201 Created', 'Parse body, continue'],
+            ['3xx', 'Redirect', '301, 302', 'Follow the redirect or fix the URL'],
+            ['4xx', 'YOUR side\'s error', '400 bad request, 401 auth, 403 forbidden, 404, 429 rate limit', 'READ the body — fix the request; for 429, wait + retry'],
+            ['5xx', 'SERVER side\'s error', '500, 502, 503', 'Retry with backoff — not the request\'s fault'],
+          ],
+        },
+      },
+      { headingEn: 'HOW — a request broken into parts', bodyEn: 'Every LLM API call, every HTTP tool, every curl in the labs follows this pattern: method + URL + headers + body → status + body.' },
+      {
+        headingEn: 'REST — a convention on top of HTTP',
+        bodyEn: `REST is an API design style: **resources are URLs** (\`/users/42\`), **actions are methods** (GET reads, POST creates, DELETE removes), **state travels in the JSON body**.
+
+- GET /tasks — list
+- POST /tasks — create
+- GET /tasks/7 — read one
+- DELETE /tasks/7 — delete
+
+Why is it popular? Stateless (each request is self-contained), standardized (everyone knows GET means read), and it reuses HTTP infrastructure.`,
+      },
+      {
+        headingEn: 'FAILURE — classic integration errors',
+        bodyEn: `- Sending a POST body but forgetting \`Content-Type: application/json\` → the server can't parse it.
+- Treating 4xx like 5xx and retrying forever — a 401 will be a 401 no matter how many retries.
+- Not reading the error response body — APIs usually return the specific reason in JSON (\`{"error":"rate_limit_exceeded","retry_after":20}\`).`,
+      },
+      { headingEn: 'PRACTICE', bodyEn: 'Lab CLI-09: use curl against mock endpoints — read status, headers, JSON bodies, and recognize 4xx/5xx errors.' },
+    ],
+    quizEn: [
+      {
+        promptEn: 'POST /api/tasks with a JSON body creates a task. If the server returns 201, it means?',
+        optionsEn: ['Error', 'Created successfully — 2xx = OK, 201 specifically means "resource created"', 'Redirect', 'Auth needed'],
+        explanationEn: '2xx = success; 201 Created = a new resource was created.',
+      },
+      {
+        promptEn: 'A request returns 401 Unauthorized. Correct action?',
+        optionsEn: [
+          'Retry 10 times immediately',
+          'Your side\'s error — check the Authorization header/API key; retrying without fixing stays 401',
+          'Report a server error',
+          'Ignore it'],
+        explanationEn: '4xx = client-side error — you must FIX the request. Only 5xx/timeouts deserve blind retries.',
+      },
+      {
+        promptEn: '429 Too Many Requests with header Retry-After: 30. The agent should?',
+        optionsEn: [
+          'Crash',
+          'Retry immediately',
+          'Wait ~30s then retry — respect the rate limit; if out of budget, return an error observation',
+          'Switch to GET'],
+        explanationEn: '429 is a "slow down" signal. Retry-After tells you how long to wait — the server said it explicitly.',
+      },
+      {
+        promptEn: 'REST is a separate protocol, independent of HTTP.',
+        explanationEn: 'REST is a design style ON TOP of HTTP: resource = URL, action = method, state via JSON body.',
+      },
+      {
+        promptEn: 'A 200 response whose body is {"error": "invalid_model"}. The design problem?',
+        optionsEn: [
+          'No problem',
+          'The API returns wrong statuses — code must check BOTH the status AND the body content, never trust status alone',
+          'A network error',
+          'Change the method'],
+        explanationEn: 'Some (old/bad) APIs wrap errors inside a 200. Defensive client code: check status, THEN check body.',
+      },
+    ],
+    conceptEn: [
+      { definitionEn: 'The action verb: GET reads, POST creates/invokes, PUT/PATCH updates, DELETE removes.' },
+      { definitionEn: 'The meaning group of a status code: 2xx ok, 3xx redirect, 4xx client error, 5xx server error.' },
+      { definitionEn: 'Request/response metadata — Authorization, Content-Type, Retry-After.' },
+      { definitionEn: 'Each request is self-contained — the server does not remember previous requests.' },
+    ],
+    projectConnectionEn: 'The LLM Client in the harness is an HTTP client: POST a prompt → receive JSON → translate to a decision. This lesson is the foundation for reading every future integration error.',
+  },
+
+  'm4-l2': {
+    titleEn: 'Authentication & Environment Configuration',
+    objectivesEn: [
+      'Explain how an API key authenticates a request and why it must stay secret',
+      'Separate config from code using environment variables and .env',
+      'Apply the rule: never commit secrets',
+    ],
+    sectionEn: [
+      {
+        headingEn: 'WHY',
+        bodyEn: `An API key leaked to public GitHub gets scanned by bots within MINUTES and used to call APIs on your account — real cases have lost thousands of dollars overnight.
+
+The deeper reason: config (keys, URLs, model names, timeouts) **changes per environment** (dev/staging/prod), while code does not. Mixing the two = editing code to change environments = errors + leaked secrets.`,
+      },
+      {
+        headingEn: 'WHAT',
+        bodyEn: `- **API key / token**: a secret string the server issues — attached to requests (header \`Authorization: Bearer ...\`) to prove "who I am".
+- **Environment variable (env var)**: a process variable set from outside the code — \`os.environ["LLM_API_KEY"]\`.
+- **.env file**: defines env vars for local dev — convenient, but it is a file containing secrets.
+- **.env.example**: a template with NO real values, safe to commit — tells others which variables are needed.
+- **Secrets management**: how to store/distribute secrets safely — env vars, secret managers (Vault, AWS SM), never hardcoded.`,
+      },
+      { headingEn: 'HOW — reading config correctly', bodyEn: 'The standard flow: code reads env vars → a .env file loads env vars in dev (via dotenv/shell) → .env.example documents needed vars → .gitignore keeps .env out of git.' },
+      {
+        headingEn: 'Three layers of secret protection',
+        bodyEn: `1. **Don't hardcode** — secrets live in env/config; code only reads.
+2. **Don't commit** — .env goes in .gitignore; only .env.example reaches the repo.
+3. **If leaked anyway** — revoke/rotate immediately; git history keeps the secret even if you delete it in a later commit (history must be purged).
+
+Also distinguish: secrets (API keys — sensitive values) vs non-sensitive config (model name, timeout — still better via env for easy changes).`,
+      },
+      {
+        headingEn: 'FAILURE — the ways secrets leak',
+        bodyEn: `- Committing .env to git then making the repo public (the most common mistake — .env must be in .gitignore FROM THE START).
+- Logging the whole config → the key gets printed into logs/traces. Mask it: only log "key present: true", never the value.
+- Putting the key in client-side code (browser JS) — any user opens DevTools and sees it.
+- Deleting the secret in a later commit — it still lives in history, bots can still read it. You must rotate the key.`,
+      },
+      { headingEn: 'PRACTICE', bodyEn: 'Lab CLI-04: set/read env vars in the terminal, create .env.example, and add .env to .gitignore correctly — no real keys used.' },
+    ],
+    quizEn: [
+      {
+        promptEn: 'Why must API keys not be hardcoded in source code?',
+        optionsEn: [
+          'Hard to read',
+          'Code gets committed/shared — a key in code is a public key; env vars separate the secret value from the code',
+          'It is slower',
+          'Python requires it'],
+        explanationEn: 'Code travels everywhere (git, screenshots, copies). A secret in code = losing control over who sees it.',
+      },
+      {
+        promptEn: 'What is the role of .env.example?',
+        optionsEn: [
+          'It holds the real secrets',
+          'A template listing the REQUIRED env vars (without values) — committable, tells others what to set',
+          'A backup of .env',
+          'A test file'],
+        explanationEn: '.env.example = a contract saying "you must set these variables" without exposing any values.',
+      },
+      {
+        promptEn: 'You accidentally committed an API key to git. Is deleting it in the next commit enough?',
+        optionsEn: [
+          'Yes — it\'s deleted',
+          'NO — the key remains in git history; you must revoke/rotate the key and treat it as leaked',
+          'Yes if the repo is private',
+          'Just force push'],
+        explanationEn: 'Git keeps the entire history. Deleting in a new commit doesn\'t erase the past — treat it as leaked, rotate now.',
+      },
+      {
+        promptEn: 'Printing `print(config)` for debugging, where config contains api_key, is fine because "only I see it".',
+        explanationEn: 'Logs/traces get saved, shared, and read by others. Rule: log presence ("key set"), never values.',
+      },
+    ],
+    conceptEn: [
+      { definitionEn: 'A secret string proving identity to the server — attached to requests, guarded like a password.' },
+      { definitionEn: 'A variable loaded from the process environment — separates config from code.' },
+      { definitionEn: 'The env file for dev (never commit) vs the template listing variables (committable).' },
+      { definitionEn: 'Revoking the old key + issuing a new one on suspected leaks — deleting from code is not enough.' },
+    ],
+    projectConnectionEn: 'The harness\'s CLI/Config reads LLM_API_KEY from env, fails clearly if missing, and never logs the value — exactly this lesson\'s pattern.',
+  },
+
+  'm4-l3': {
+    titleEn: 'LLM API Integration',
+    objectivesEn: [
+      'Structure a chat request: model + messages (system/user/assistant)',
+      'Manage context window and token usage consciously',
+      'Handle rate limits, timeouts, and API errors systematically',
+    ],
+    sectionEn: [
+      {
+        headingEn: 'WHY',
+        bodyEn: `The LLM API is the agent's "brain" — but it's not a normal function: it costs money per call, has rate limits, is nondeterministic, and sometimes returns garbage. Treat it as an expensive, untrustworthy external service, not a library.
+
+Your LLM Client design will determine: how much each run costs, how fast or slow it is, and whether the agent recovers when the API falls over.`,
+      },
+      {
+        headingEn: 'WHAT — structure of a chat request',
+        bodyEn: `- **model**: the model name — \`"gpt-4o-mini"\`. Changing models = changing an env var, not code.
+- **messages**: a list of conversation turns — each has a **role** + **content**:
+  - \`system\`: the rules — role, required output format, available tools. Always first.
+  - \`user\`: input/task — the agent's task, or an observation fed back.
+  - \`assistant\`: the model's previous turns — included in history so it "remembers".
+- **temperature**: randomness (0 = as deterministic as possible — use for agents).
+- **max_tokens**: output length cap.`,
+      },
+      { headingEn: 'HOW — the LLMClient adapter', bodyEn: 'The adapter wraps the provider API into an internal interface: classify errors by status (429/5xx retry, 4xx don\'t), exponential backoff, bounded attempts — honoring the "error as data" contract.' },
+      {
+        headingEn: 'Context window & tokens — finite resources',
+        tableEn: {
+          headerEn: ['Concept', 'Meaning', 'Consequence for agents'],
+          rowsEn: [
+            ['Context window', 'Max tokens the model "sees" at once (~128k)', 'Long histories must be trimmed/summarized'],
+            ['Input tokens', 'Prompt + messages sent up', 'Longer = pricier — sending entire log files burns money'],
+            ['Output tokens', 'What the model generates', 'max_tokens can cut output off — broken JSON'],
+            ['Rate limit', 'Requests/tokens per minute', '429 on overflow — must back off'],
+            ['Nondeterminism', 'Same input can yield different output', 'Never hardcode exact expected output'],
+          ],
+        },
+      },
+      {
+        headingEn: 'Building messages for the agent loop',
+        bodyEn: `Each iteration, you assemble a new request:
+
+\`\`\`
+[system]  "You are an agent. Reply only with JSON: {"type":"tool_call",...} or {"type":"final_answer",...}.
+           Tools: read_file(path), write_file(path,content), list_dir(path)"
+[user]    "Task: count files in /data"
+[assistant] {"type":"tool_call","tool":"list_dir","args":{"path":"/data"}}
+[user]    "observation: {"ok":true,"entries":["a.txt","b.txt"]}"
+[user]    "Continue. If done, return final_answer."
+\`\`\`
+
+Observations go in as user messages — that's how the LLM "sees" tool results and adjusts the next step.`,
+      },
+      {
+        headingEn: 'FAILURE — LLM integration gone wrong',
+        bodyEn: `- Not setting temperature=0 → unpredictable output, format jumps around.
+- Stuffing whole large files into the prompt → context overflow/token burn — send only the relevant part.
+- Trusting the response → the LLM can return broken JSON, invent tools, claim falsehoods — always validate.
+- No budget → an infinite loop where every iteration is a call = a big bill.`,
+      },
+      { headingEn: 'PRACTICE', bodyEn: 'Lab CLI-09 calls a mock LLM endpoint; the python lab below has you build a decision-parser — the two halves of the same integration.' },
+    ],
+    quizEn: [
+      {
+        promptEn: 'The role of a message with role="system"?',
+        optionsEn: [
+          'A question from the user',
+          'The session\'s rules: role, required format, tool list — placed first',
+          'A tool result',
+          'An API error'],
+        explanationEn: 'The system prompt = the session contract — the model follows it every turn.',
+      },
+      {
+        promptEn: 'Why feed observations in as user messages?',
+        optionsEn: [
+          'For looks',
+          'So the LLM "sees" tool results and decides the next step — this is the agent loop\'s feedback mechanism',
+          'Required by the API',
+          'For logging'],
+        explanationEn: 'Observations in the history = the agent\'s memory. The LLM reads them → picks the next action with evidence.',
+      },
+      {
+        promptEn: 'Why set temperature=0 for agents?',
+        optionsEn: [
+          'It is faster',
+          'Less randomness → more consistent/predictable output format for a system that must parse it exactly',
+          'It is cheaper',
+          'More factually accurate'],
+        explanationEn: 'Agents need predictable output (schema-valid JSON) — high temperature = format jumping around.',
+      },
+      {
+        promptEn: 'Conversation history exceeds the context window. Correct strategy?',
+        optionsEn: [
+          'Give up',
+          'Send it all — the model copes',
+          'Trim/summarize old history, keep system + task + the most recent turns',
+          'Shut the agent down'],
+        explanationEn: 'Context is a budget: keep the important parts (system, task, recent), compress the old (summarize).',
+      },
+      {
+        promptEn: 'Because the LLM is "smart AI", its output needs no validation.',
+        explanationEn: 'The LLM is an untrustworthy source: it can return broken JSON, invent tools, state falsehoods. All output goes through parse+validate.',
+      },
+    ],
+    conceptEn: [
+      { termEn: 'Messages (system/user/assistant)', definitionEn: 'The conversation-turn structure — system sets the rules, user/assistant carry the flow.' },
+      { definitionEn: 'The token budget the model can see — history must fit, else summarize.' },
+      { termEn: 'Rate limit / 429', definitionEn: 'An API speed limit — you must back off, not blindly retry.' },
+      { definitionEn: 'Output randomness — 0 for agents needing stable formats.' },
+    ],
+    projectConnectionEn: 'The harness\'s LLM Client is exactly this adapter: build messages from state, POST, classify errors, return a decision dict. Milestone ms4 codes it.',
+  },
+
+  'm4-l4': {
+    titleEn: 'Structured Output & Function Calling',
+    objectivesEn: [
+      'Define a schema for model output and validate it',
+      'Understand function/tool calling: the model EMITS a tool_call, your code EXECUTES it',
+      'Handle invalid responses: broken JSON, wrong schema, nonexistent tools',
+    ],
+    sectionEn: [
+      {
+        headingEn: 'WHY',
+        bodyEn: `An agent needs machine-readable output, not prose. "I will read config.json" can't be executed; \`{"type":"tool_call","tool":"read_file","args":{"path":"config.json"}}\` can be parsed and run by the executor.
+
+Structured output is the BRIDGE between the LLM (text, random, sometimes wrong) and the system (needing schema-correct dicts). It turns "AI answering" into "AI issuing structured commands".`,
+      },
+      {
+        headingEn: 'WHAT',
+        bodyEn: `- **Structured output**: forcing the model to return JSON matching a predefined schema — via the prompt or the API's response_format.
+- **Schema**: a shape specification — which fields, what types, required or not. E.g. \`{type: "tool_call"|"final_answer", tool?: str, args?: dict, text?: str}\`.
+- **Function/tool calling**: the model doesn't RUN tools — it EMITS a tool_call (name + args). Your code executes it and feeds the result back.
+- **Validation**: checking output matches schema + is meaningful (does the tool exist? are args complete?) before use.
+- **Tool call protocol**: a two-way contract — the model emits well-formed calls, the system returns well-formed observations.`,
+      },
+      { headingEn: 'HOW — parse + validate a decision from the LLM', bodyEn: 'Three validation layers: (1) does the JSON parse — even when the LLM wraps it in extra text; (2) does it match the schema; (3) is it meaningful (tool exists, args correct type). Each layer returns a different error — the LLM sees the specific failure next turn and self-corrects.' },
+      { headingEn: 'The tool-calling loop' },
+      {
+        headingEn: 'FAILURE — LLM output is untrustworthy',
+        bodyEn: `The LLM will: wrap JSON in \`\`\`json ... \`\`\` fences, add chatter before/after, invent tool names that don't exist, return args of wrong types, sometimes return completely broken JSON.
+
+Never \`json.loads(response)\` and use it directly. Always: extract → parse → validate schema → validate semantics. Every error becomes an error observation with detail — the LLM self-corrects next turn.`,
+      },
+      {
+        headingEn: 'PRACTICE — the full tool_call protocol',
+        bodyEn: `The two-way contract you will implement:
+
+- **Emit** (model → system): {"type":"tool_call","tool":"read_file","args":{"path":"a.txt"}}
+- **Execute** (system): registry lookup → run → wrap the result
+- **Return** (system → model): {"ok":true,"result":"contents"} or {"ok":false,"error":"..."}
+
+The Python lab below has you code parse_decision running on real (simulated) LLM output. Milestone ms4: combine adapter + parser into a complete LLM Client.`,
+      },
+    ],
+    quizEn: [
+      {
+        promptEn: 'In function calling, who actually runs the tool?',
+        optionsEn: [
+          'The LLM itself',
+          'The LLM only EMITS a tool_call (name + args); system code executes it and feeds the result back',
+          'The user',
+          'The API runs it automatically'],
+        explanationEn: 'The LLM is a text generator — it describes what to do; your executor does it.',
+      },
+      {
+        promptEn: 'The LLM returns: "Sure! Here is the result: {"type":"tool_call","tool":"read_file","args":{"path":"a.txt"}}". How to handle?',
+        optionsEn: [
+          'Report an error',
+          'Extract the JSON part (find { → rfind }), parse, validate — LLMs often wrap JSON in text',
+          'json.loads the whole string',
+          'Ignore it'],
+        explanationEn: 'Robust extraction: slice from first { to last } then parse — don\'t expect perfectly clean JSON from an LLM.',
+      },
+      {
+        promptEn: 'The LLM emits a tool_call for "delete_everything", not in the registry. Action?',
+        optionsEn: [
+          'Run it anyway',
+          'Return an error observation {unknown_tool, valid:[...]} — the LLM sees it next turn and picks a real tool',
+          'Crash',
+          'Create that tool'],
+        explanationEn: 'Semantic validation: the tool name must exist in the registry. An error carrying the valid list helps the LLM self-correct.',
+      },
+      {
+        promptEn: 'Validating LLM output only requires checking the JSON parses.',
+        explanationEn: 'Parsing ≠ valid. You also need schema (right type? required fields?) and semantics (tool exists? args correct types?).',
+      },
+      {
+        promptEn: 'Why describe the output format in the system prompt instead of expecting the LLM to "just know"?',
+        optionsEn: [
+          'Looks nicer',
+          'The LLM cannot read your code — it only sees the prompt; the schema and tools must be spelled out in the system/user messages',
+          'Required by the API',
+          'No reason'],
+        explanationEn: 'The prompt is the only contract between you and the model — format, tools, constraints must all be written there.',
+      },
+    ],
+    conceptEn: [
+      { definitionEn: 'Forcing the model to reply in a predefined JSON schema — machine-readable.' },
+      { definitionEn: 'The contract: model emits {tool,args} → system executes → observation flows back.' },
+      { definitionEn: 'Checking output matches shape + meaning before use — 3 layers: parse/schema/semantics.' },
+      { definitionEn: 'The LLM inventing a nonexistent tool name — caught by semantic validation.' },
+    ],
+    projectConnectionEn: 'This is the other half of the LLM Client: the adapter calls the API (previous lesson) + the parser validates decisions (this lesson) = one component that takes a prompt and returns a safe decision.',
+  },
+};
+
+applyEn(m4Lessons, EN);

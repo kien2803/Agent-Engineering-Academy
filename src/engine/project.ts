@@ -80,3 +80,28 @@ export const projectMilestones: ProjectMilestone[] = [
     description: 'Tích hợp hoàn chỉnh, end-to-end.',
     componentIds: projectComponents.map(c => c.id) },
 ];
+
+// ── English translations ──────────────────────────────────────
+const EN_C: Record<string, { nameEn: string; responsibilityEn: string }> = {
+  cli:  { nameEn: 'Input Handler',          responsibilityEn: 'Receives the task from the user, validates it, initializes run state.' },
+  loop: { nameEn: 'Agent Loop / Orchestrator', responsibilityEn: 'The plan→act→observe loop, exit conditions, max iterations.' },
+  state:{ nameEn: 'State / Memory',         responsibilityEn: 'Holds task, observations, and run history; serializes when needed.' },
+  reg:  { nameEn: 'Tool Registry',          responsibilityEn: 'A {name: function} dict plus the schema describing tools to the LLM.' },
+  exec: { nameEn: 'Tool Executor',          responsibilityEn: 'Runs tools, catches exceptions into observations, timeout, (later) Docker sandbox.' },
+  llm:  { nameEn: 'LLM Client',             responsibilityEn: 'Calls the LLM API, parses structured decisions, handles API errors.' },
+  ver:  { nameEn: 'Verification Engine',    responsibilityEn: 'Verifies real outcomes (does the file exist? do tests pass?) instead of trusting the LLM.' },
+  log:  { nameEn: 'Logger / Tracer',        responsibilityEn: 'Traces every step: prompt, decision, tool_call, observation, error.' },
+};
+for (const c of projectComponents) Object.assign(c, EN_C[c.id] ?? {});
+
+const EN_M: Record<string, { titleEn: string; descriptionEn: string }> = {
+  pm1: { titleEn: 'Task Processor v1',               descriptionEn: 'IPO pipeline + rule planner + registry + trace.' },
+  pm2: { titleEn: 'Modular codebase + error handling', descriptionEn: 'Split into modules, exception → observation, JSON config.' },
+  pm3: { titleEn: 'Architecture & skeleton',         descriptionEn: 'Diagram + repo skeleton with all components.' },
+  pm4: { titleEn: 'LLM integration',                 descriptionEn: 'A real ask_llm(), structured decisions.' },
+  pm5: { titleEn: 'Full agent + verification',       descriptionEn: 'Multi-step tasks, verifier, error recovery.' },
+  pm6: { titleEn: 'Docker sandbox',                  descriptionEn: 'Tool execution inside a constrained container.' },
+  pm7: { titleEn: 'Tests + benchmark',               descriptionEn: 'Test suite + eval report.' },
+  pm8: { titleEn: 'Harness v1.0',                    descriptionEn: 'Complete end-to-end integration.' },
+};
+for (const m of projectMilestones) Object.assign(m, EN_M[m.id] ?? {});

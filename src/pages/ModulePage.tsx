@@ -4,17 +4,21 @@ import { getModule } from '../engine/curriculum';
 import { labsForModule } from '../engine/labs';
 import { isModuleUnlocked, lessonMastery, lessonPassed } from '../engine/progress';
 import { useProgress, progressSnapshot } from '../store/useProgress';
+import { useLang } from '../store/useLang';
+import { locModule, locLab } from '../engine/i18n';
 
 const LV = ['—', 'L1', 'L2', 'L3', 'L4'];
 
 export function ModulePage() {
   const { moduleId } = useParams();
   const snap = useProgress(progressSnapshot);
-  const m = getModule(moduleId ?? '');
-  if (!m) return <div className="page"><p>Module không tồn tại.</p></div>;
+  const lang = useLang(s => s.lang);
+  const raw = getModule(moduleId ?? '');
+  if (!raw) return <div className="page"><p>Module không tồn tại.</p></div>;
+  const m = locModule(raw, lang);
 
   const unlocked = isModuleUnlocked(m, snap);
-  const moduleLabs = labsForModule(m.id);
+  const moduleLabs = labsForModule(m.id).map(l => locLab(l, lang));
 
   return (
     <div className="page">

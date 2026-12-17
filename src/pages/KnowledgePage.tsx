@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useProgress, progressSnapshot } from '../store/useProgress';
+import { useLang } from '../store/useLang';
+import { locLesson } from '../engine/i18n';
 import { allLessons } from '../engine/curriculum';
 
 // Knowledge Center: concepts unlocked by learning, mistakes recorded from
@@ -8,6 +10,7 @@ import { allLessons } from '../engine/curriculum';
 
 export function KnowledgePage() {
   const snap = useProgress(progressSnapshot);
+  const lang = useLang(s => s.lang);
   const mistakes = useProgress(s => s.mistakes);
   const notes = useProgress(s => s.notes);
   const addNote = useProgress(s => s.addNote);
@@ -20,10 +23,10 @@ export function KnowledgePage() {
     for (const l of allLessons()) {
       const visited = snap.lessons[l.id]?.visited;
       if (!visited) continue;
-      for (const c of l.concepts) out.push({ ...c, lessonId: l.id });
+      for (const c of locLesson(l, lang).concepts) out.push({ ...c, lessonId: l.id });
     }
     return out;
-  }, [snap]);
+  }, [snap, lang]);
 
   const filt = (s: string) => s.toLowerCase().includes(q.toLowerCase());
   const concepts = learnedConcepts.filter(c => filt(c.term) || filt(c.definition));
@@ -62,7 +65,7 @@ export function KnowledgePage() {
               <h3 style={{ marginTop: 20 }}>Knowledge gaps (quiz chưa đạt)</h3>
               {gaps.map(l => (
                 <div key={l.id} className="card" style={{ marginBottom: 8 }}>
-                  <Link to={`/lesson/${l.id}`}><strong className="small">{l.title}</strong></Link>
+                  <Link to={`/lesson/${l.id}`}><strong className="small">{locLesson(l, lang).title}</strong></Link>
                   <span className="pill warn" style={{ marginLeft: 8 }}>quiz {Math.round((snap.lessons[l.id]?.quizBest ?? 0) * 100)}%</span>
                 </div>
               ))}

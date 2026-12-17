@@ -490,3 +490,310 @@ export const cliScripts: Record<string, Record<string, (sh: VirtualShell, args: 
     },
   },
 };
+
+// ── English translations ──────────────────────────────────────
+// Exercise-facing strings get *En twins; simulated repo file
+// contents (READMEs, logs) are fixture data and stay as authored.
+
+type CliEn = {
+  descriptionEn?: string;
+  challengeEn?: string;
+  tasks?: { textEn?: string }[];
+  criteria?: { descEn?: string }[];
+  hintsEn?: string[];
+  completionNoteEn?: string;
+};
+
+const EN: Record<string, CliEn> = {
+  'lab-cli-01': {
+    descriptionEn: `You're inside a prepared Python repository — structured like the Agent Harness you'll build.
+
+**Goal:** learn to "read" an unfamiliar repo via the terminal — locate yourself, observe the structure, find the entry point.
+
+This is a foundational engineering skill: before fixing or debugging anything, you must know where you're standing in the system.`,
+    challengeEn: 'Explore the ~/project repo, identify the entry point file, write its relative path (form src/<file>) into ~/answers/entry.txt, and finish with cwd at ~/project/src.',
+    tasks: [
+      { textEn: 'Use `pwd` to confirm where you are' },
+      { textEn: '`ls` and `tree` to observe the ~/project structure' },
+      { textEn: 'Read README.md with `cat` to understand the project' },
+      { textEn: 'Find the entry point: the file containing `if __name__ == "__main__"` (hint: `grep -r` or `find -name "*.py"`)' },
+      { textEn: 'Write the entry-point path (form src/main.py) into ~/answers/entry.txt' },
+      { textEn: '`cd ~/project/src` — finish in the correct source directory' },
+    ],
+    criteria: [
+      { descEn: 'Entry point identified: ~/answers/entry.txt exists' },
+      { descEn: 'entry.txt contains the correct path to main.py' },
+      { descEn: 'cwd ends at ~/project/src' },
+    ],
+    hintsEn: [
+      'Start with `pwd` and `ls`. Then `tree project` (or `cd project` then `ls`) to see the whole tree. The README is always the first file worth reading.',
+      'The entry point is usually the file containing `if __name__ == "__main__"`. Find it with: `grep -r "__main__" project/src/`. To record the answer: `echo "src/main.py" > ~/answers/entry.txt`.',
+      'Exact commands: `echo src/main.py > ~/answers/entry.txt` then `cd ~/project/src`. Verify with `pwd`.',
+    ],
+    completionNoteEn: `You just performed the engineer's basic "recon" process: locate (pwd) → observe structure (ls/tree) → read docs (cat README) → find the entry point (grep/find) → record results.
+
+In a real system, this is the first 5 minutes of any debug task or repo onboarding. Every investigation after this starts here.`,
+  },
+
+  'lab-cli-02': {
+    descriptionEn: `A standard Python project structure isn't decoration — it's how you tell others (and yourself in 3 months) "this part goes here, that part goes there".
+
+**Goal:** build the Agent Harness skeleton from an empty directory, then verify it yourself with \`tree\`.
+
+Structure to create (inside ~/workspace/harness):
+- src/ containing main.py and tools.py
+- tests/ (empty)
+- README.md containing the word "harness"
+- config.json containing the key "model"`,
+    challengeEn: 'In ~/workspace, create the harness/ project with: src/main.py, src/tools.py, tests/, a README.md containing "harness", and a config.json containing the key "model".',
+    tasks: [
+      { textEn: 'Create the directory tree with `mkdir -p`' },
+      { textEn: 'Create empty files with `touch`: src/main.py, src/tools.py' },
+      { textEn: 'Create a README.md with content (echo + redirect)' },
+      { textEn: 'Create config.json containing the key "model"' },
+      { textEn: 'Verify the result with `tree ~/workspace/harness`' },
+    ],
+    criteria: [
+      { descEn: 'harness/src exists' },
+      { descEn: 'harness/tests exists' },
+      { descEn: 'src/main.py exists' },
+      { descEn: 'src/tools.py exists' },
+      { descEn: 'README.md exists and mentions harness' },
+      { descEn: 'config.json contains the key "model"' },
+    ],
+    hintsEn: [
+      'One `mkdir -p` creates a whole tree: `mkdir -p harness/src harness/tests`. `touch` creates empty files.',
+      'Write content into a file with echo + redirect: `echo "# harness" > harness/README.md` and `echo \'{"model": "mock"}\' > harness/config.json`.',
+      'Full sequence: `mkdir -p harness/src harness/tests` → `touch harness/src/main.py harness/src/tools.py` → `echo "# harness" > harness/README.md` → `echo \'{"model":"mock"}\' > harness/config.json` → `tree harness`.',
+    ],
+    completionNoteEn: `This skeleton — src/, tests/, README, config — is the minimal shape of the Agent Harness repo in Module 3. Notice you used 4 different commands for 4 different jobs: mkdir (directories), touch (empty files), echo + > (files with content), tree (verification).`,
+  },
+
+  'lab-cli-03': {
+    descriptionEn: `Config lives in files — and files get read, copied, renamed, updated. This is most of an engineer's daily "operations" work.
+
+**Goal:** perform the full lifecycle of a config file inside a prepared project.
+
+Scenario: the app reads \`config/app.json\`. You need to back up the current config, raise \`max_iterations\` to 10, archive an old notes file into archive/, and create a \`.env.example\` for a mock env var.`,
+    challengeEn: 'In ~/config-lab: back up app.json, change "max_iterations" to 10, move notes.txt into archive/, create .env.example containing MOCK_API_KEY.',
+    tasks: [
+      { textEn: 'Read the current config: `cat config/app.json`' },
+      { textEn: 'Back up: `cp config/app.json config/app.json.bak`' },
+      { textEn: 'Update "max_iterations" to 10 (rewrite the file with echo > or new content)' },
+      { textEn: 'Move notes.txt into archive/ with `mv`' },
+      { textEn: 'Create .env.example containing MOCK_API_KEY=<demo value>' },
+      { textEn: 'Verify: `cat`, `ls`, `wc -l`' },
+    ],
+    criteria: [
+      { descEn: 'Backup config/app.json.bak exists' },
+      { descEn: 'app.json has "max_iterations" = 10' },
+      { descEn: 'notes.txt is inside archive/' },
+      { descEn: 'notes.txt no longer sits in the root directory' },
+      { descEn: '.env.example contains MOCK_API_KEY' },
+    ],
+    hintsEn: [
+      'Safe sequence: read (cat) → back up (cp) → modify → verify (cat again). Always back up config before changing it.',
+      'Rewrite the JSON file: `echo \'{"name":"agent-harness","max_iterations":10,"timeout_sec":30}\' > config/app.json`. Move: `mv notes.txt archive/`.',
+      'Create the env example: `echo "MOCK_API_KEY=changeme-demo" > .env.example`. Final checks: `cat config/app.json` and `ls archive/`.',
+    ],
+    completionNoteEn: `You just followed the proper config-operations procedure: backup → modify → verify. This discipline keeps "one wrong config line" from becoming "a whole afternoon of debugging". In a real harness, the tool executor reads exactly this kind of config file — a wrong path/value is the most common failure cause.`,
+  },
+
+  'lab-cli-04': {
+    descriptionEn: `Secrets (API keys, tokens) must never be written in code or committed to git. They travel through **environment variables** — config living in the process, not the repo.
+
+**Goal:** read the current env, spot missing config, set a mock env var, and ensure .env can't be committed.
+
+Note: values here are MOCK — not real keys, just for learning the mechanism.`,
+    challengeEn: 'In ~/env-lab: set LLM_API_KEY=demo-key-000 via export, and ensure .gitignore blocks the .env file.',
+    tasks: [
+      { textEn: '`env` to see existing variables; `cat .env.example` to see which are expected' },
+      { textEn: 'Notice LLM_API_KEY is unset (`echo $LLM_API_KEY` prints empty)' },
+      { textEn: 'Set it: `export LLM_API_KEY=demo-key-000`' },
+      { textEn: 'Verify: `echo $LLM_API_KEY` and `env | grep LLM`' },
+      { textEn: 'Read .gitignore; append `.env` if missing (echo ".env" >> .gitignore)' },
+      { textEn: 'Read docs/secrets.md to understand why .env must not be committed' },
+    ],
+    criteria: [
+      { descEn: 'LLM_API_KEY is set to the correct value' },
+      { descEn: '.gitignore blocks .env' },
+    ],
+    hintsEn: [
+      '`env` lists every variable; `env | grep LLM` filters quickly. `export K=V` sets a variable for the current session.',
+      'Command: `export LLM_API_KEY=demo-key-000`. Verify with `echo $LLM_API_KEY`.',
+      'Append a line to a file with the append redirect: `echo ".env" >> .gitignore`. Verify: `cat .gitignore`.',
+    ],
+    completionNoteEn: `The key point: export only lives in the shell session — closing the terminal loses it. That's why real systems load env from .env (local) or a secret manager (production). And .env always belongs in .gitignore: commit a real key once and it lives in git history forever.`,
+  },
+
+  'lab-cli-05': {
+    descriptionEn: `This is a miniature Agent Harness repo. Your task is exactly what a newly-onboarded engineer does: read the structure, find components, trace the data flow across files, and answer questions with evidence.
+
+**Goal:** use find/grep/cat to build a mental map of the repo without anyone's help.`,
+    challengeEn: 'Investigate ~/harness: write the tool-registry config file path into ~/answers/registry-path.txt, write the name of the function that starts the agent loop into ~/answers/entry-fn.txt, and finish with cwd at ~/harness.',
+    tasks: [
+      { textEn: '`tree ~/harness` — observe the whole repo' },
+      { textEn: 'Read README.md for each module\'s role' },
+      { textEn: '`grep -r "def " src/` — list each component\'s functions' },
+      { textEn: 'Read `traces/run-001.log` — a real execution trace' },
+      { textEn: 'Find the JSON config file: `find . -name "*.json"`' },
+      { textEn: 'Write the registry config path into ~/answers/registry-path.txt' },
+      { textEn: 'Write the name of the loop-starting function (in src/loop.py) into ~/answers/entry-fn.txt' },
+    ],
+    criteria: [
+      { descEn: 'registry-path.txt contains the path to the tools config' },
+      { descEn: 'entry-fn.txt contains the loop-starting function name' },
+      { descEn: 'cwd ends at ~/harness' },
+    ],
+    hintsEn: [
+      '`tree ~/harness` for the overview. `grep -r "def " ~/harness/src/` lists every function — the fastest way to see what each file "does". JSON config: `find ~/harness -name "*.json"`.',
+      'The loop-starting function lives in src/loop.py — `cat` it or `grep "def" src/loop.py`. Record answers: `echo "config/tools.json" > ~/answers/registry-path.txt`.',
+      'Suggested commands: `cd ~/harness` → `echo "config/tools.json" > ~/answers/registry-path.txt` → `echo "run_agent" > ~/answers/entry-fn.txt` → `pwd` to check.',
+    ],
+    completionNoteEn: `You just "read" a repo like an engineer: structure first (tree), docs second (README), code third (grep def), execution traces last (trace log). Notice the pattern: planner→registry→executor→verifier are exactly the components of the harness-arch diagram you've seen.`,
+  },
+
+  'lab-cli-06': {
+    descriptionEn: `An agent reports the task "write report into workspace/reports/" failed. You have: an execution log, a config file, and the real filesystem of the simulated environment.
+
+**Goal:** investigate with evidence (don't guess), find the root cause, fix the state correctly, then run the verify script to confirm.
+
+This is debugging by process: observe → cross-check → hypothesize → fix → verify.`,
+    challengeEn: 'In ~/broken-agent: read logs/run-042.log, cross-check config/tools.json against the real filesystem, fix the root cause, then run `python3 verify.py` until it PASSes.',
+    tasks: [
+      { textEn: 'Read logs/run-042.log — which tool failed, with what args?' },
+      { textEn: 'Read config/tools.json — where does output_dir point?' },
+      { textEn: 'Cross-check the filesystem: `ls ~/broken-agent/workspace/` — which directory REALLY exists?' },
+      { textEn: 'Fix the config: change "output_dir" from "out" to "reports"' },
+      { textEn: 'Run `python3 verify.py` to verify' },
+    ],
+    criteria: [
+      { descEn: 'config/tools.json points output_dir → "reports"' },
+      { descEn: 'verify.py ran and wrote PASS' },
+    ],
+    hintsEn: [
+      'Read the log first: the [ACT] line shows the path resolved to `workspace/out/report.md`. Ask: where does `out` come from? → config/tools.json → "output_dir": "out". Now `ls workspace/` to see which directory REALLY exists.',
+      'The real directory is `workspace/reports/`, but the config says `out`. Root cause: a wrong config value, not wrong code. Fix with echo: `echo \'{"workspace":"workspace","output_dir":"reports","report_name":"report.md"}\' > config/tools.json`.',
+      'After fixing, run `python3 verify.py` — the script re-reads config and filesystem, writing the result to verification.txt. If FAIL, re-read the message.',
+    ],
+    completionNoteEn: `Root cause: config/tools.json pointed output_dir="out" while the filesystem has "reports". The executor code only concatenated strings exactly as instructed — the error lives in the config DATA, not the logic. This is the most common real-world failure type: config drifting from the environment. You debugged with evidence (log → config → fs), not guesses.`,
+  },
+
+  'lab-cli-07': {
+    descriptionEn: `A tool execution is failing and a simulated process is running wild. This workspace simulates what you'd see on real Linux — clearly labelled SIMULATED.
+
+**Goal:** read a process list, diagnose a permission error, fix file permissions, and stop a runaway process.
+
+Note: \`ps\`, \`kill\`, and permissions here are deterministic simulations — no real process is affected.`,
+    challengeEn: 'In ~/proc-lab: process "agent.py" (pid 500) is running wild and needs killing; scripts/run_tool.sh fails for missing execute permission — grant +x; write the root cause ("permission") into answers/cause.txt.',
+    tasks: [
+      { textEn: '`ps aux` — find the process hogging CPU' },
+      { textEn: '`cat logs/exec.log` — read the most recent execution error' },
+      { textEn: '`ls -l scripts/` — inspect run_tool.sh\'s permissions' },
+      { textEn: 'Grant execute permission: `chmod +x scripts/run_tool.sh`' },
+      { textEn: '`kill <pid>` the runaway agent.py process' },
+      { textEn: 'Write the root cause into ~/proc-lab/answers/cause.txt (keyword: permission)' },
+    ],
+    criteria: [
+      { descEn: 'run_tool.sh has execute permission (mode 755)' },
+      { descEn: 'the agent.py process has been killed' },
+      { descEn: 'cause.txt records a permission cause' },
+    ],
+    hintsEn: [
+      '`ps aux` — the %CPU column shows which process is hogging resources (pid 500). `kill 500` stops it.',
+      'The log reports "Permission denied" running run_tool.sh. `ls -l scripts/` shows mode rw-r--r-- (644) — the file lacks the execute bit. `chmod +x scripts/run_tool.sh` fixes it.',
+      'Verify after fixing: `ls -l scripts/` should show rwxr-xr-x, `./scripts/run_tool.sh` should run, `ps aux` should no longer show agent.py. Record the conclusion: `echo "permission denied - missing +x" > answers/cause.txt`.',
+    ],
+    completionNoteEn: `Two symptoms, two different mechanisms: the script failed for a missing execute bit (the filesystem's permission model — the executor is refused BEFORE the code runs); the CPU-hogging process was stopped with kill (lifecycle management). In a real harness, the tool executor catches exactly this EACCES error and turns it into an observation.`,
+  },
+
+  'lab-cli-08': {
+    descriptionEn: `Docker packages an app + its environment into an image, then runs it as an isolated process (a container). This is how a harness runs tools safely.
+
+**Goal:** walk the full lifecycle build → run → inspect → logs → stop → rm on a SIMULATED engine.
+
+To be clear: no real image/container is created — the engine simulates state so you can practice the workflow and read the output.`,
+    challengeEn: 'In ~/agent-sandbox: build the "harness-sim" image from the Dockerfile, run a container "agent-run", save its logs into evidence/container.log, then clean up (stop + rm).',
+    tasks: [
+      { textEn: '`cat Dockerfile` — read the image recipe' },
+      { textEn: '`docker build -t harness-sim .` — build the image' },
+      { textEn: '`docker images` — confirm the image exists' },
+      { textEn: '`docker run --name agent-run -d harness-sim` — run the container' },
+      { textEn: '`docker ps` and `docker logs agent-run` — observe' },
+      { textEn: 'Save logs: `docker logs agent-run > evidence/container.log`' },
+      { textEn: '`docker stop agent-run` then `docker rm agent-run` — clean up' },
+    ],
+    criteria: [
+      { descEn: 'the harness-sim image was built' },
+      { descEn: 'container.log contains the container\'s run logs' },
+      { descEn: 'the agent-run container has been cleaned up' },
+    ],
+    hintsEn: [
+      'Lifecycle: Dockerfile → `docker build -t <name> .` → image → `docker run --name <name> -d <image>` → container. `docker ps` only shows running containers; `docker ps -a` shows stopped ones too.',
+      '`docker logs agent-run` prints the container\'s stdout — redirect it: `mkdir evidence` then `docker logs agent-run > evidence/container.log`.',
+      'Cleanup: `docker stop agent-run` (sends a stop signal) → `docker rm agent-run`. `docker rm` on a running container is refused — stop first.',
+    ],
+    completionNoteEn: `This is the real container lifecycle: an image is the "blueprint" (immutable), a container is the "running instance" (with a lifecycle: running → exited → removed). In a production harness, every risky tool call runs in a container with timeout + resource limits — the same workflow you just practiced.`,
+  },
+
+  'lab-cli-09': {
+    descriptionEn: `Every LLM API call is an HTTP request. Before integrating a real API, you'll practice reading request/response on deterministic MOCK endpoints — no request leaves the machine.
+
+**Goal:** curl the mock endpoints, read status codes + JSON bodies, recognize error responses, and understand the tool_call structure an LLM returns.`,
+    challengeEn: 'Call the mock endpoints in this lab; write the tool returned by /api/decision into ~/answers/tool.txt and the broken endpoint\'s status code into ~/answers/status.txt.',
+    tasks: [
+      { textEn: '`curl http://mock.local/api/health` — is the endpoint alive?' },
+      { textEn: '`curl http://mock.local/api/tools` — view the tool list' },
+      { textEn: '`curl -i http://mock.local/api/decision` — read status + body (a simulated LLM decision)' },
+      { textEn: '`curl http://mock.local/api/broken` — read the error response' },
+      { textEn: '`curl -X POST -d \'not-json\' http://mock.local/api/echo` — see a 400 for bad JSON' },
+      { textEn: 'Write the tool name from the decision into ~/answers/tool.txt; write /api/broken\'s status code into ~/answers/status.txt' },
+    ],
+    criteria: [
+      { descEn: 'tool.txt contains the tool name from the decision' },
+      { descEn: 'status.txt contains the broken endpoint\'s status code' },
+    ],
+    hintsEn: [
+      '`curl <url>` prints the body; `curl -i <url>` prints the status line + headers too. Read the "tool" field in /api/decision\'s JSON.',
+      'Record results: `echo "read_file" > ~/answers/tool.txt` and `echo "500" > ~/answers/status.txt`.',
+      'The /api/broken endpoint returns body {"error":"internal_error"} with status 500 — read it with `curl -i`. POSTing malformed JSON returns 400 — try `curl -X POST -d \'abc\' ...`.',
+    ],
+    completionNoteEn: `You just read a tool_call response — the exact format the LLM will return to the harness in Module 4: {"type":"tool_call","tool":..., "args":...}. Status codes tell a separate story from the body: 200 ≠ correct content, and 4xx/5xx are errors on different sides (client vs server).`,
+  },
+
+  'lab-cli-10': {
+    descriptionEn: `The capstone: a nearly-complete Agent Harness repo with a config error, a missing env file, and a gitignore hole. You must make it pass evaluation.
+
+**Goal:** combine every CLI skill learned to bring the harness to an "evaluation PASS" state.`,
+    challengeEn: 'In ~/final-harness: fix "tools_dir" in config/settings.json to "./tools", create .env from the template containing MOCK_LLM_KEY, add .env to .gitignore, run `python3 eval/eval.py` until PASS.',
+    tasks: [
+      { textEn: '`tree` — survey the whole repo' },
+      { textEn: 'Read eval/eval.py (or traces/last-run.log) — understand what evaluation needs' },
+      { textEn: 'Fix config/settings.json: "tools_dir" must be "./tools" (currently "./tool" — a typo)' },
+      { textEn: 'Create .env from .env.example with MOCK_LLM_KEY=demo-key' },
+      { textEn: 'Add `.env` to .gitignore' },
+      { textEn: '`python3 eval/eval.py` — run until PASS' },
+    ],
+    criteria: [
+      { descEn: 'settings.json points tools_dir → "./tools"' },
+      { descEn: '.env exists and contains MOCK_LLM_KEY' },
+      { descEn: '.gitignore blocks .env' },
+      { descEn: 'eval ran and recorded PASS' },
+    ],
+    hintsEn: [
+      'traces/last-run.log states the 3 errors plainly: tools_dir points at a nonexistent directory, .env is missing, .gitignore doesn\'t block .env. Fix all three then run eval.',
+      'Fix config: `echo \'{"tools_dir":"./tools","max_iterations":8,"timeout_sec":20}\' > config/settings.json`. Create env: `cp .env.example .env` then `echo "MOCK_LLM_KEY=demo-key" >> .env`. Gitignore: `echo ".env" >> .gitignore`.',
+      'Verify with `python3 eval/eval.py` — it re-reads real state, writes eval/result.txt. If FAIL, re-read which line is wrong.',
+    ],
+    completionNoteEn: `You just performed the "get the repo to green" routine: read trace → fix config → create env → patch gitignore → run eval to verify. This is an engineer's daily work loop — and a preview of the final milestone: your harness will be accepted by an eval script exactly like this one.`,
+  },
+};
+
+for (const [id, t] of Object.entries(EN)) {
+  const e = cliExercises[id];
+  if (!e) continue;
+  const { tasks, criteria, ...rest } = t;
+  Object.assign(e, rest);
+  tasks?.forEach((x, i) => { if (e.tasks[i]) Object.assign(e.tasks[i], x); });
+  criteria?.forEach((x, i) => { if (e.criteria[i]) Object.assign(e.criteria[i], x); });
+}

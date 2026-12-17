@@ -576,3 +576,516 @@ docker stop agent-task-42 && docker rm agent-task-42` },
     projectConnection: 'Milestone ms6: thiết kế execution environment — workspace mount, env config, resource limit, timeout, dọn dẹp. Đây là cách harness "chạy tool an toàn" ở production.',
   },
 ];
+
+// ── English translations ──────────────────────────────────────
+import { applyEn, type LessonEn } from './i18n';
+
+const EN: Record<string, LessonEn> = {
+  'm6-l1': {
+    titleEn: 'Operating Systems, Processes & Runtime',
+    objectivesEn: [
+      'Explain what an OS does: manages resources, processes, files, permissions',
+      'Distinguish process vs thread and why an agent runs as a process',
+      'Read exit code, stdout, stderr — a program\'s three communication channels',
+    ],
+    sectionEn: [
+      {
+        headingEn: 'WHY',
+        bodyEn: `When the harness runs a "read file" tool, a chain of OS events happens underneath: a process is created, requests file-read permission, the OS checks, data returns. When a tool "runs a script", a CHILD process is spawned.
+
+Understanding the OS answers: why can a container isolate? why can a process be killed? why can't a file be read (permission)? — all of Module 6 builds on this foundation.`,
+      },
+      {
+        headingEn: 'WHAT',
+        bodyEn: `- **Operating System**: software managing hardware + providing services to programs — CPU, memory, files, network, permissions.
+- **Process**: a program RUNNING — has its own memory, PID, permissions. Your agent = a process; each tool running a subprocess = a child process.
+- **Thread**: an execution stream INSIDE a process — shares memory with siblings (unlike processes: isolated).
+- **Process lifecycle**: created → running → (blocked on I/O) → terminated. Ends by returning an **exit code**.
+- **Exit code**: 0 = success; ≠0 = error. How a program "reports its result" to its parent.
+- **stdin/stdout/stderr**: three channels — input in, standard output, and a SEPARATE error channel.`,
+      },
+      { headingEn: 'HOW — exit codes and the 3 channels', bodyEn: 'stdout and stderr are separate so you can redirect output to a file while still seeing errors. The exit code is the "result" a process returns — the agent checks it to know whether a tool call succeeded.' },
+      {
+        headingEn: 'Why processes matter for agents',
+        tableEn: {
+          headerEn: ['Concept', 'Meaning for the harness'],
+          rowsEn: [
+            ['Process isolation', 'A child process crash doesn\'t take the main agent down — tools run safely'],
+            ['Exit code', 'Did the tool call succeed? = exit code + output, not "no error printed"'],
+            ['stdout/stderr split', 'Tool output (stdout) differs from errors (stderr) — observations should keep them apart'],
+            ['Kill/timeout', 'A hung process → kill it — an agent\'s timeout is killing a process'],
+            ['Environment', 'Env vars pass config/secrets to a process — how the agent receives API keys'],
+          ],
+        },
+      },
+      {
+        headingEn: 'FAILURE',
+        bodyEn: `- A tool process hangs with no timeout → the agent waits forever (needs a kill after timeout).
+- Mixing stderr into stdout → observations blend errors into output, making LLM parsing hard.
+- Not checking exit codes → a process "fails quietly" (prints an error but exits 0? or errors treated as ok).`,
+      },
+      { headingEn: 'PRACTICE', bodyEn: 'Lab CLI-07: use ps/kill on simulated processes, read exit status, and understand process lifecycle in the terminal.' },
+    ],
+    quizEn: [
+      {
+        promptEn: 'What is a process?',
+        optionsEn: [
+          'A code file',
+          'A RUNNING program — has its own memory, PID, permissions, isolated from other processes',
+          'A thread in an app',
+          'A function'],
+        explanationEn: 'Program = file; process = a running program. Threads differ: they share memory inside one process.',
+      },
+      {
+        promptEn: 'What does exit code 0 mean?',
+        optionsEn: ['Error', 'Success — non-zero is an error; a process "reports" its result via the exit code', 'Timeout', 'Nothing'],
+        explanationEn: 'Unix convention: 0 = ok, non-zero = various errors. The agent checks it after every tool call.',
+      },
+      {
+        promptEn: 'Why is stderr separate from stdout?',
+        optionsEn: [
+          'Looks nicer',
+          'So you can redirect output to a file while errors still show — and the agent separates "result" from "error" in observations',
+          'Faster',
+          'No reason'],
+        explanationEn: 'Two separate channels = output and errors don\'t mix — critical when parsing tool output.',
+      },
+      {
+        promptEn: 'The agent spawns a tool process and it hangs (internal infinite loop). Handling?',
+        optionsEn: [
+          'Wait forever',
+          'Timeout → kill the child process — the parent (agent) stays alive and records a timeout observation',
+          'Reboot the machine',
+          'Ignore it'],
+        explanationEn: 'Process isolation: the child hangs → kill the child, the parent lives. Timeout-per-call is bounded execution.',
+      },
+    ],
+    conceptEn: [
+      { definitionEn: 'A running program — its own memory/PID/permissions, isolated from other processes.' },
+      { definitionEn: 'The number a process returns at the end: 0=ok, ≠0=error — how it "reports the result".' },
+      { definitionEn: 'Three standard I/O channels — input, output, and a SEPARATE error channel.' },
+      { definitionEn: 'A child process crashing/hanging can\'t kill the parent — independently killable.' },
+    ],
+    projectConnectionEn: 'Each tool call in the harness equals spawning a child process: it has its own env, returns an exit code, separate stdout/stderr, and gets killed past timeout — the executor\'s real operating model.',
+  },
+
+  'm6-l2': {
+    titleEn: 'Terminal & Command Line Fundamentals',
+    objectivesEn: [
+      'Distinguish terminal, shell, and OS — three often-confused things',
+      'Read a command line: command + options + arguments',
+      'Use pipes and redirection to chain commands',
+    ],
+    sectionEn: [
+      {
+        headingEn: 'WHY',
+        bodyEn: `The terminal is how engineers "talk" to machines without a GUI — and how your agent executes tools (each tool_call may be a shell command). No CLI fluency = can't read logs, can't debug, can't control the runtime environment.`,
+      },
+      {
+        headingEn: 'WHAT — three often-confused concepts',
+        tableEn: {
+          headerEn: ['Concept', 'What it is', 'Example'],
+          rowsEn: [
+            ['Terminal', 'The window displaying text I/O — what you SEE', 'Windows Terminal, iTerm, the Virtual CLI in this app'],
+            ['Shell', 'The program READING and running commands — what you TYPE into', 'bash, zsh, powershell'],
+            ['OS/Kernel', 'What actually manages resources underneath', 'Linux kernel'],
+          ],
+        },
+      },
+      { headingEn: 'HOW — anatomy of a command line', bodyEn: 'Every command = command + options (flags changing behavior) + arguments (what it acts on). The prompt shows cwd — you always know "where you\'re standing".' },
+      {
+        headingEn: 'Paths — relative vs absolute',
+        bodyEn: `- **Absolute**: \`/home/learner/project/src/main.py\` — starts from root \`/\`, fully qualified.
+- **Relative**: \`src/main.py\`, \`../tests/\`, \`./run.sh\` — computed from the current cwd.
+- **~** = home directory (\`/home/learner\`). **.** = here. **..** = parent directory.
+
+A wrong path = "file not found" even though the file exists — the most common beginner error.`,
+      },
+      { headingEn: 'Pipes & redirection — chaining commands', bodyEn: 'Pipes are the "Unix philosophy": each command does one thing, chain them into a pipeline. This is how you build complex "tools" from simple commands.' },
+      {
+        headingEn: 'FAILURE',
+        bodyEn: `- Confusing relative/absolute paths → "no such file" though the file exists.
+- \`>\` when you meant \`>>\` → overwriting old content.
+- Forgetting commands run in the current cwd → files created in unintended directories.`,
+      },
+      { headingEn: 'PRACTICE', bodyEn: 'Labs CLI-01 + CLI-07: navigate and operate inside a simulated terminal — using pipes/redirection correctly.' },
+    ],
+    quizEn: [
+      {
+        promptEn: 'Terminal vs shell?',
+        optionsEn: [
+          'Same thing',
+          'Terminal = the window displaying I/O; shell = the program reading+running commands inside it',
+          'The terminal runs code',
+          'The shell is the screen'],
+        explanationEn: 'The terminal is the "face" (text UI), the shell is the "brain" (interpreter). Bash is a shell; Windows Terminal is a terminal.',
+      },
+      {
+        promptEn: 'In `ls -la /home`, what are the parts?',
+        optionsEn: [
+          '3 arguments',
+          'ls=command, -la=options (flags), /home=argument',
+          'ls=option',
+          'No options'],
+        explanationEn: 'command + options (starting with - or --) + arguments (targets).',
+      },
+      {
+        promptEn: 'What does `cat errors.log | grep "timeout" | wc -l` do?',
+        optionsEn: [
+          'Counts files',
+          'Reads the file → filters lines containing "timeout" → counts lines — a 3-command pipeline',
+          'Deletes timeout lines',
+          'Prints the file'],
+        explanationEn: 'The pipe | connects one command\'s stdout into the next\'s stdin — the CLI\'s composition operator.',
+      },
+      {
+        promptEn: '`echo x > file.txt` appends "x" to file.txt.',
+        explanationEn: '`>` OVERWRITES the whole file. Appending = `>>`.',
+      },
+    ],
+    conceptEn: [
+      { definitionEn: 'The shell reads commands; the terminal displays them; the OS executes underneath.' },
+      { definitionEn: 'The directory commands run from — relative paths resolve from here.' },
+      { termEn: 'Pipe |', definitionEn: 'Connects one command\'s stdout into the next\'s stdin — command composition.' },
+      { termEn: 'Redirection > >> <', definitionEn: 'Overwrite / append / read-from file — steering I/O.' },
+    ],
+    projectConnectionEn: 'Each tool_call in the harness is equivalent to the agent typing a shell command: command + args from the workspace cwd, output returned as an observation. The CLI is the tool executor\'s "real interface".',
+  },
+
+  'm6-l3': {
+    titleEn: 'Linux Filesystem & Permissions',
+    objectivesEn: [
+      'Read the Linux directory tree: root, home, standard directories',
+      'Explain permission bits rwx and owner/group/other',
+      'Read/change file permissions with chmod and understand ownership',
+    ],
+    sectionEn: [
+      {
+        headingEn: 'WHY',
+        bodyEn: `Everything in Linux is a file: configs are files, logs are files, devices are files, process info in /proc is a file. Understanding the filesystem = understanding Linux.
+
+And "Permission denied" is the most common error when running tools in an agent — a file can't be read, a script can't run — not because it's broken but because PERMISSIONS are insufficient.`,
+      },
+      {
+        headingEn: 'WHAT — the standard directory tree',
+        bodyEn: `\`\`\`
+/                    <- root — the origin of everything
+├── home/learner/    <- the user's home — your workspace
+│   └── project/
+├── etc/             <- system config
+├── var/log/         <- logs
+├── tmp/             <- temp (wiped on reboot)
+├── usr/bin/         <- installed programs
+└── proc/            <- process info (virtual — not real files)
+\`\`\`
+
+Unlike Windows: a single tree starting at \`/\` — no C:\\, D:\\. Every absolute path begins at \`/\`.`,
+      },
+      { headingEn: 'HOW — reading permission bits', bodyEn: 'Three permissions × three parties: read(4) write(2) execute(1) for owner/group/other. A script needs +x to run; a secret file needs 600 so only the owner can read.' },
+      {
+        headingEn: 'Important filesystem commands',
+        tableEn: {
+          headerEn: ['Command', 'Job', 'Example'],
+          rowsEn: [
+            ['ls -l', 'List + permissions + owner', 'ls -l src/'],
+            ['chmod', 'Change permissions', 'chmod +x run.sh / chmod 600 .env'],
+            ['find', 'Find files by condition', 'find . -name "*.py"'],
+            ['du/df', 'Disk usage', 'du -sh project/'],
+            ['.env → 600', 'Secret file readable by owner only', 'chmod 600 .env'],
+          ],
+        },
+      },
+      {
+        headingEn: 'FAILURE — permissions making the agent fail',
+        bodyEn: `- A tool script \`run.sh\` lacking +x → "Permission denied" on exec — must chmod +x first.
+- .env left at 644 → every user on the machine can read the secret — must be 600.
+- The agent's tool writes to a directory without write permission → looks like a code bug, actually a permission problem.`,
+      },
+      { headingEn: 'PRACTICE', bodyEn: 'Lab CLI-07: ls -l to read permissions, chmod to fix a script that won\'t run — the real "permission denied" debug pattern.' },
+    ],
+    quizEn: [
+      {
+        promptEn: 'What does `-rwxr-xr--` mean?',
+        optionsEn: [
+          'Everyone can do everything',
+          'owner: read+write+execute; group: read+execute; other: read only',
+          'Only owner can read',
+          'The file is broken'],
+        explanationEn: 'rwx(owner) r-x(group) r--(other) = 754. Read each triple of characters.',
+      },
+      {
+        promptEn: 'The script `run.sh` reports "Permission denied" when run. Likely cause?',
+        optionsEn: [
+          'Broken file',
+          'Missing execute permission — needs `chmod +x run.sh` (a script must have x to run)',
+          'Wrong path',
+          'Always needs sudo'],
+        explanationEn: 'Readable ≠ runnable. The execute bit (+x) is separate — the classic error with freshly cloned scripts.',
+      },
+      {
+        promptEn: 'A .env file containing an API key should have which permissions?',
+        optionsEn: ['777 — everyone full', '600 — only owner reads+writes; shields the secret from other users', '644 — default', '755'],
+        explanationEn: 'A secret = owner-read only (600). 644 exposes it to every user on the machine.',
+      },
+      {
+        promptEn: 'In Linux, each drive has its own directory tree like C:\\ D:\\.',
+        explanationEn: 'Linux has ONE tree from root / — everything mounts somewhere beneath it, no drive letters.',
+      },
+    ],
+    conceptEn: [
+      { definitionEn: 'read/write/execute for owner/group/other — a 421 code per group.' },
+      { definitionEn: 'Change permissions — +x for scripts, 600 for secrets.' },
+      { definitionEn: 'The three permission parties — the file\'s owner, its group, everyone else.' },
+      { definitionEn: 'The x permission — a file needs it to run as a program.' },
+    ],
+    projectConnectionEn: 'When the agent runs tools in a workspace, "Permission denied" is usually a permission issue — not wrong code. The executor must distinguish permission errors (no retry) from others.',
+  },
+
+  'm6-l4': {
+    titleEn: 'Processes, Environment & Execution',
+    objectivesEn: [
+      'Use ps to see running processes and kill to stop them',
+      'Explain how env vars pass config into a process at startup',
+      'Understand background processes and timeout as execution-control mechanisms',
+    ],
+    sectionEn: [
+      {
+        headingEn: 'WHY',
+        bodyEn: `Your agent = a process calling child processes (tools). Controlling execution = controlling processes: see them running (ps), stop them when hung (kill), give them config (env), bound their time (timeout).
+
+This is the bridge between "abstract agent loop" and "what actually runs on the machine".`,
+      },
+      { headingEn: 'WHAT — controlling processes', bodyEn: 'kill by default sends SIGTERM (polite — the process can clean up). -9 is SIGKILL, a hard kill — only when SIGTERM fails. & runs in the background so the shell isn\'t blocked.' },
+      { headingEn: 'HOW — env vars into a process', bodyEn: 'Env vars are "arguments of the environment": the code doesn\'t change, values change per environment. The agent receives API keys via env — never hardcoded.' },
+      {
+        headingEn: 'Timeout = kill after N seconds',
+        bodyEn: `A timeout is really: spawn a process → wait at most T → kill if unfinished. The agent executor does exactly this per tool_call:
+
+\`\`\`
+process = spawn(tool_call)
+result = wait(process, timeout=30s)
+if not result.done:
+    kill(process)              # past timeout → kill it
+    return {"ok": False, "error": "timeout"}
+\`\`\`
+
+This is bounded execution at the process layer — the backstop for hung tools.`,
+      },
+      {
+        headingEn: 'FAILURE',
+        bodyEn: `- Always kill -9 → the process can't clean up (half-written files, open sockets) — try SIGTERM first.
+- Forgetting export → child processes don't see the variable (only exported vars are inherited).
+- Backgrounding (\`&\`) then forgetting → a process burns resources unsupervised.`,
+      },
+      { headingEn: 'PRACTICE', bodyEn: 'Lab CLI-07: ps/kill on simulated processes + reading env — controlling execution in the terminal.' },
+    ],
+    quizEn: [
+      {
+        promptEn: 'What does `kill 1234` (without -9) send?',
+        optionsEn: [
+          'An instant kill',
+          'SIGTERM — a polite stop request, the process gets a chance to clean up (close files, flush)',
+          'Pause',
+          'Restart'],
+        explanationEn: 'SIGTERM = "please finish properly". SIGKILL (-9) = hard kill with no cleanup — last resort.',
+      },
+      {
+        promptEn: 'Why must a variable be `export`ed for a child process to see it?',
+        optionsEn: [
+          'export makes it faster',
+          'Only exported variables are passed into the child process environment — regular vars stay in the current shell',
+          'export = global',
+          'No export needed'],
+        explanationEn: 'Env vars are the "config from parent to child" mechanism — export marks which variables are inherited.',
+      },
+      {
+        promptEn: 'What is a tool-call timeout, really?',
+        optionsEn: [
+          'Waiting longer',
+          'Spawn a process → wait at most T → kill if unfinished — bounded execution at the process layer',
+          'Writing a log',
+          'A retry'],
+        explanationEn: 'Timeout = "kill after N seconds if unfinished" — turns an infinite hang into a finite error.',
+      },
+      {
+        promptEn: 'Running a command with `&` at the end sends it to the background — the shell isn\'t blocked.',
+        explanationEn: 'cmd & = the process runs in the background, the shell returns the prompt immediately — right for servers/daemons. Remember to manage it (jobs/kill).',
+      },
+    ],
+    conceptEn: [
+      { termEn: 'SIGTERM vs SIGKILL', definitionEn: 'Request-to-stop (can clean up) vs instant-kill (no cleanup) — try TERM first.' },
+      { definitionEn: 'Marks an env var for inheritance by child processes — the config-passing mechanism.' },
+      { termEn: 'Background (&)', definitionEn: 'Runs detached, the shell returns the prompt — for servers/daemons.' },
+      { termEn: 'Timeout→kill', definitionEn: 'Wait T seconds then kill if unfinished — turns a hang into an error.' },
+    ],
+    projectConnectionEn: 'The harness\'s Executor manages child processes exactly this way: spawn with env, wait with timeout, kill on hang, read the exit code — entirely process management.',
+  },
+
+  'm6-l5': {
+    titleEn: 'Docker Architecture',
+    objectivesEn: [
+      'Distinguish image vs container — "blueprint" vs "running instance"',
+      'Read a Dockerfile: base image, copy, install, cmd',
+      'Explain ports, volumes, env vars — the three ways a container talks to the outside',
+    ],
+    sectionEn: [
+      {
+        headingEn: 'WHY',
+        bodyEn: `The problem Docker solves: "works on my machine" ≠ works on another machine — different OS, different Python version, missing dependencies. Docker packages the app + its ENTIRE environment into one portable unit.
+
+For agents: you want tool calls running in an ISOLATED environment — can't touch the real filesystem, limited resources, wiped clean afterward. That is exactly what a container provides.`,
+      },
+      {
+        headingEn: 'WHAT — image vs container',
+        bodyEn: `- **Image**: an IMMUTABLE blueprint — a mini OS + code + dependencies, frozen. Like an .iso file / a class.
+- **Container**: a RUNNING INSTANCE of an image — has processes, its own filesystem, its own resources. Like an object/instance.
+- **Dockerfile**: the recipe for building an image — each line is a layer.
+- **Layer**: every Dockerfile command creates a cacheable layer — changing code doesn't rebuild dependencies.
+- **Registry**: an image store — Docker Hub. Build locally or pull.`,
+      },
+      { headingEn: 'HOW — anatomy of a Dockerfile', bodyEn: 'Order matters: dependencies first, code after — because code changes often while deps rarely do; Docker caches the deps layer → fast rebuilds. Reversed order = reinstalling all deps on every code edit.' },
+      { headingEn: 'A container talks to the outside via 3 channels', bodyEn: 'A container is isolated by default — every outside interaction must be explicitly ALLOWED: -p for network, -v for filesystem, -e for env.' },
+      {
+        headingEn: 'FAILURE — misunderstanding containers',
+        bodyEn: `- A container is NOT a light VM — it shares the host kernel, isolated only by namespaces/cgroups → far lighter than a VM.
+- Writing data inside a container then rm → everything lost — data that must persist goes through volumes.
+- Forgetting -p → a service inside the container is unreachable from outside.
+- The "latest" image tag isn't fixed → today's build differs from tomorrow's — pin versions.`,
+      },
+      { headingEn: 'PRACTICE', bodyEn: 'Lab CLI-08: build/run/logs/stop a SIMULATED container — the full docker workflow without real Docker.' },
+    ],
+    quizEn: [
+      {
+        promptEn: 'Image vs container?',
+        optionsEn: [
+          'The same',
+          'Image = an immutable blueprint (class); container = a running instance of it (object)',
+          'A container is lighter than an image',
+          'An image can run'],
+        explanationEn: 'Image:file::Container:process — one image can spawn many containers.',
+      },
+      {
+        promptEn: 'Why does COPY requirements.txt + RUN pip install come BEFORE COPY code?',
+        optionsEn: [
+          'Convention',
+          'Docker caches per layer: deps rarely change so they cache; changing code only rebuilds the last layer — reversing the order = reinstalling deps every edit',
+          'Faster at run time',
+          'Doesn\'t matter'],
+        explanationEn: 'Layer caching is the main build optimization — put rarely-changing parts first, frequently-changing last.',
+      },
+      {
+        promptEn: 'You want data to survive after the container is deleted. How?',
+        optionsEn: [
+          'Write into the container filesystem',
+          'Mount a volume (-v /host:/container) — data lives on the host, container death loses nothing',
+          'docker commit',
+          'Impossible'],
+        explanationEn: 'A container\'s filesystem is ephemeral — delete the container = lose it. A volume points at the host = durable.',
+      },
+      {
+        promptEn: 'A container is a small virtual machine.',
+        explanationEn: 'Containers share the host kernel + isolate via namespaces/cgroups — far lighter and faster than VMs; not a VM.',
+      },
+    ],
+    conceptEn: [
+      { termEn: 'Image / Container', definitionEn: 'The immutable blueprint / the running instance — like class/instance.' },
+      { definitionEn: 'Each command one cached layer — order determines rebuild efficiency.' },
+      { termEn: 'Port mapping (-p)', definitionEn: 'Allows host:port → container:port traffic — containers are isolated by default.' },
+      { termEn: 'Volume (-v)', definitionEn: 'Mounts host filesystem into the container — data survives the container lifecycle.' },
+    ],
+    projectConnectionEn: 'A production harness runs tools inside isolated containers: workspace mounted via -v, config via -e, resource limits, removed after the run — exactly this lesson\'s model.',
+  },
+
+  'm6-l6': {
+    titleEn: 'Docker for Agent Execution',
+    objectivesEn: [
+      'Design a sandbox for tool execution: isolation, limits, cleanup',
+      'Apply resource limits and timeouts to agent containers',
+      'The lifecycle of an "agent container": create → run → harvest → destroy',
+    ],
+    sectionEn: [
+      {
+        headingEn: 'WHY — why do tool calls need a sandbox?',
+        bodyEn: `When the LLM emits a tool_call "run command X", you're running code you don't fully control. Running it directly on the machine = risk: deleting system files, reading secrets, installing malware, fork bombs.
+
+A container is the "lab room" for tool calls: its own filesystem (sees only the mounted workspace), network can be off, resources limited, and wiped clean afterward — no residue.`,
+      },
+      { headingEn: 'WHAT — the lifecycle of an execution container', bodyEn: 'Each run = one container created-run-destroyed. Isolation via --network=none + --read-only + -v only-the-workspace; bounding via --memory/--cpus + timeout on docker wait.' },
+      {
+        headingEn: 'Safety backstops for agent containers',
+        tableEn: {
+          headerEn: ['Backstop', 'Command', 'Blocks what'],
+          rowsEn: [
+            ['Filesystem', '-v only the workspace + --read-only', 'Random reads/writes on the host'],
+            ['Network', '--network=none', 'Calling out (unless the tool needs it — then whitelist)'],
+            ['Resources', '--memory, --cpus', 'Fork bombs / CPU-burning loops'],
+            ['Time', 'timeout + docker stop', 'Infinite hangs'],
+            ['Cleanup', 'docker rm after the run', 'Accumulating garbage, residue from prior runs'],
+          ],
+        },
+      },
+      {
+        headingEn: 'HOW — executor + container in the harness',
+        bodyEn: `When the executor receives a tool_call "run code", it doesn't run on the host — it:
+
+1. Creates a workspace dir for the run (mounted into the container).
+2. Spawns a container with all the backstops above.
+3. Waits for the result (timeout → stop → "timeout" error observation).
+4. Reads output from the workspace → observation.
+5. rm the container — a clean environment for the next run.
+
+This is how real agent systems (code interpreters, sandboxes) operate — isolating every execution.`,
+      },
+      {
+        headingEn: 'FAILURE — a leaky sandbox',
+        bodyEn: `- Mounting all of / into the container → the "sandbox" is nominal only.
+- No memory limit → one tool's fork bomb kills the host.
+- Forgetting docker rm → hundreds of dead containers, full disk.
+- Leaving network open when the tool doesn't need it → the agent can call anywhere.`,
+      },
+      { headingEn: 'PRACTICE', bodyEn: 'Labs CLI-08 + CLI-10: practice the full container lifecycle in simulation — build, run with env, read logs, stop, rm.' },
+    ],
+    quizEn: [
+      {
+        promptEn: 'Why should tool execution run in a container rather than directly on the host?',
+        optionsEn: [
+          'Faster',
+          'Isolation: the tool (possibly LLM-generated) only sees the mounted workspace, can\'t touch host filesystem/secrets, wiped clean after',
+          'Prettier',
+          'Mandatory'],
+        explanationEn: 'A tool_call is code you don\'t fully control — a sandbox turns "system risk" into "risk inside a box".',
+      },
+      {
+        promptEn: 'What does --network=none do in a tool container?',
+        optionsEn: [
+          'Speeds up',
+          'Cuts internet — the tool can\'t call out, preventing data exfiltration or stray calls',
+          'Saves RAM',
+          'Nothing'],
+        explanationEn: 'Principle of least privilege: a tool that doesn\'t need network doesn\'t get it. Open only when truly needed + whitelist.',
+      },
+      {
+        promptEn: 'A tool inside a container burns all RAM (memory leak). Which backstop saves the host?',
+        optionsEn: [
+          'More RAM',
+          '--memory=512m — the cgroup limit; on exhaustion the container dies, the host lives',
+          'Restart the host',
+          'Nothing helps'],
+        explanationEn: 'Resource limits = bounded execution at the container layer — containing damage inside the box.',
+      },
+      {
+        promptEn: 'Containers should be reused across runs to save resources.',
+        explanationEn: 'Each run = a fresh container → a clean environment, no residue from previous runs. Container ephemerality is a feature.',
+      },
+    ],
+    conceptEn: [
+      { definitionEn: 'An isolated environment for untrusted code: fs/network/resources locked down.' },
+      { definitionEn: 'Grant only the minimum permissions a tool needs — locked by default, opened selectively.' },
+      { termEn: 'Resource limit (--memory/--cpus)', definitionEn: 'cgroup limits — containing damage inside the container.' },
+      { definitionEn: 'A container lives for one run then is destroyed — the environment is always clean.' },
+    ],
+    projectConnectionEn: 'Milestone ms6: design the execution environment — workspace mount, env config, resource limits, timeout, cleanup. This is how the harness "runs tools safely" in production.',
+  },
+};
+
+applyEn(m6Lessons, EN);

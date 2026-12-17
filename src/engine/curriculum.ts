@@ -137,3 +137,94 @@ export function getLesson(id: string): Lesson | undefined {
 export function allLessons(): Lesson[] {
   return curriculum.flatMap(m => m.lessons);
 }
+
+// ── English translations: module overviews, objectives, milestones ──
+const EN: Record<string, {
+  overviewEn: string; objectivesEn: string[];
+  ms: { titleEn: string; descriptionEn: string; deliverableEn: string };
+}> = {
+  m1: {
+    overviewEn: 'How a program actually works: input → logic → output, state, control flow, functions — and how to read a system by its data flow, before AI enters the picture.',
+    objectivesEn: [
+      'Dissect the 5 components of every program',
+      'Read and draw control flow + data flow',
+      'Understand the Agent Loop as an ordinary program',
+      'Build your first task processor',
+    ],
+    ms: {
+      titleEn: 'Task Processor v1',
+      descriptionEn: 'A program that takes a text task, picks a tool by rules, executes it, prints a trace, and returns a result.',
+      deliverableEn: 'fake_agent.py runs ≥2 task types, traces 5 steps, does not crash on unfamiliar tasks.',
+    },
+  },
+  m2: {
+    overviewEn: 'Enough Python to read, write, and fix harness code deliberately: data types, collections, control flow, functions, classes, exceptions, files/JSON, async.',
+    objectivesEn: ['Master data types & collections', 'Write functions/classes with clear responsibilities', 'Handle exceptions and files/JSON', 'Understand async/await for tool execution'],
+    ms: {
+      titleEn: 'Modular Python Task Processor',
+      descriptionEn: 'Build a multi-file task processor: reusable functions, data structures, JSON config, proper exception handling.',
+      deliverableEn: 'Project src/ + tests/, readable config.json, failing tool → error dict without crashing.',
+    },
+  },
+  m3: {
+    overviewEn: 'From working code to a maintainable system: requirements, components, separation of concerns, dependency & data flow, state management, repository structure, design patterns.',
+    objectivesEn: ['Distinguish programming vs engineering', 'Split components by concern with clear interfaces', 'Trace data flow & the dependency graph', 'Design the harness architecture on paper'],
+    ms: {
+      titleEn: 'Harness architecture & skeleton',
+      descriptionEn: 'Design the Agent Harness architecture + scaffold a modular Python repo skeleton for each component.',
+      deliverableEn: 'Architecture diagram + repo skeleton (src/, tests/, config) with a responsibility docstring per module.',
+    },
+  },
+  m4: {
+    overviewEn: 'How programs communicate over HTTP/REST, authentication & secrets, and LLM API integration: messages, context window, structured output, tool calling.',
+    objectivesEn: ['Explain HTTP request/response + status codes', 'Manage API keys safely via env vars', 'Integrate the LLM API: messages + structured output', 'Implement a validated tool-call protocol'],
+    ms: {
+      titleEn: 'LLM provider adapter',
+      descriptionEn: 'Build an LLM adapter that takes a task → returns a validated decision (structured output), handling API errors/rate limits correctly.',
+      deliverableEn: 'llm.py: ask(prompt)→decision dict, schema validation, retry/backoff, no hardcoded secrets.',
+    },
+  },
+  m5: {
+    overviewEn: 'Chatbot vs workflow vs agent; the full agent loop; planning & decomposition; tool registry/execution; state/memory/context; verification, reliability & recovery; single vs multi-agent.',
+    objectivesEn: ['Know when you need an agent vs a workflow', 'Design an agent loop with complete stop conditions', 'Implement planner + executor + registry + verifier', 'Manage state/memory/context and reliability'],
+    ms: {
+      titleEn: 'Multi-step agent + verification',
+      descriptionEn: 'Build an agent that runs a multi-step task using tools, and verifies the REAL result before declaring done.',
+      deliverableEn: 'End-to-end run of a 3–5 tool_call task, verified with objective evidence, with a trace.',
+    },
+  },
+  m6: {
+    overviewEn: 'The environment agents execute in: processes, terminal & shell, filesystem & permissions, env vars, Docker images/containers, isolation, resource limits, timeouts.',
+    objectivesEn: ['Explain processes/exit codes/stdin-out-err', 'Navigate the terminal + Linux filesystem', 'Package and run inside Docker with limits', 'Design an execution sandbox for tools'],
+    ms: {
+      titleEn: 'Agent task in a controlled container',
+      descriptionEn: 'Understand and demonstrate an agent task executing inside a controlled container environment.',
+      deliverableEn: 'Dockerfile + run with workspace mount, env, resource limits, timeout, clean teardown.',
+    },
+  },
+  m7: {
+    overviewEn: 'Verify agents systematically: unit/integration/e2e tests, debugging & root cause analysis, logging/tracing/observability, benchmarks & evaluation.',
+    objectivesEn: ['Write 3-layer tests for the harness', 'Debug with a reproduce→RCA process', 'Structured logging + correlated traces', 'Build a benchmark measuring agent quality'],
+    ms: {
+      titleEn: 'Test & evaluation system for the harness',
+      descriptionEn: 'Build a test + benchmark system: component test cases, an evaluation runner over N tasks, a metrics report.',
+      deliverableEn: 'eval.py + report: success rate, failure patterns, latency, token efficiency.',
+    },
+  },
+  m8: {
+    overviewEn: 'Bringing it all together: integrating every component into a complete agent harness — planning, tool execution, state, verification, tracing, testing, benchmarks, and engineering review.',
+    objectivesEn: ['Integrate all components via a composition root', 'Meet measurable reliability criteria', 'Test + benchmark + report', 'Defend architectural decisions'],
+    ms: {
+      titleEn: 'AI Agent Harness v1.0',
+      descriptionEn: 'A modular, tested, documented system: task → plan → tools → execute → observe → recover → verify → trustworthy result.',
+      deliverableEn: 'Complete repo: orchestration, executor, verifier, logger, tests, eval report, Dockerfile + architecture doc.',
+    },
+  },
+};
+for (const m of curriculum) {
+  const t = EN[m.id];
+  if (!t) continue;
+  m.overviewEn = t.overviewEn;
+  m.objectivesEn = t.objectivesEn;
+  Object.assign(m.milestone, t.ms);
+}

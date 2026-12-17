@@ -1,11 +1,14 @@
 import { Link } from 'react-router-dom';
 import { useProgress, progressSnapshot } from '../store/useProgress';
+import { useLang } from '../store/useLang';
 import { curriculum } from '../engine/curriculum';
 import { isModuleUnlocked, moduleCompletion, lessonPassed } from '../engine/progress';
+import { locModule } from '../engine/i18n';
 import { Icon } from '../components/Icon';
 
 export function LearningPath() {
   const snap = useProgress(progressSnapshot);
+  const lang = useLang(s => s.lang);
 
   return (
     <div className="page">
@@ -13,7 +16,8 @@ export function LearningPath() {
       <p className="muted">8 modules theo thứ tự phụ thuộc kiến thức. Module mở khóa khi module trước hoàn tất (quiz ≥70% + labs xong).</p>
 
       <div className="stack" style={{ marginTop: 16 }}>
-        {curriculum.map(m => {
+        {curriculum.map(rawM => {
+          const m = locModule(rawM, lang);
           const unlocked = isModuleUnlocked(m, snap);
           const done = moduleCompletion(m, snap);
           const cls = unlocked ? (done === 1 ? 'mod-card done' : 'mod-card current') : 'mod-card locked';

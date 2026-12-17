@@ -705,3 +705,597 @@ Và mỗi bàn giao là một chỗ mất-thông-tin: orchestrator nói "sửa b
     projectConnection: 'Harness bạn build là SINGLE agent — đúng lựa chọn cho đa số task. Bài này dạy bạn khi nào và vì sao KHÔNG nên nhân nó ra nhiều.',
   },
 ];
+
+// ── English translations ──────────────────────────────────────
+import { applyEn, type LessonEn } from './i18n';
+
+const EN: Record<string, LessonEn> = {
+  'm5-l1': {
+    titleEn: 'Chatbot vs Workflow vs Agent',
+    objectivesEn: [
+      'Distinguish chatbot, workflow, and agent by who-makes-decisions',
+      'Recognize when an agent is NOT needed — a deterministic workflow is enough and cheaper',
+      'Explain the trade-off: autonomy vs predictability',
+    ],
+    sectionEn: [
+      {
+        headingEn: 'WHY — the most important design question',
+        bodyEn: `"Do we need an agent?" is the first question — not "which model to use". Most real problems do NOT need an agent: if a fixed 3-step pipeline solves it, an agent only adds cost, latency, and places to go wrong.
+
+Choosing the wrong tier has a price: using an agent for deterministic work = burning money + unstable results; using a rigid workflow for judgment work = a system helpless before novel input.`,
+      },
+      {
+        headingEn: 'WHAT — three tiers of LLM systems',
+        tableEn: {
+          headerEn: ['', 'Chatbot', 'Workflow', 'Agent'],
+          rowsEn: [
+            ['Structure', 'One-shot answer from a prompt', 'A FIXED chain of steps, LLM at some steps', 'The LLM decides the next step inside a loop'],
+            ['Who decides', 'No one — just generates text', 'Your code (deterministic)', 'The LLM (each iteration)'],
+            ['Tools/data', 'None, or simple RAG', 'Yes — at predefined steps', 'Yes — the model picks which to use'],
+            ['Predictability', 'High', 'Very high', 'Low — emergent'],
+            ['Cost/risk', 'Low', 'Medium', 'High — every iteration is money + risk'],
+          ],
+        },
+      },
+      { headingEn: 'HOW — three models on one diagram' },
+      {
+        headingEn: 'When EACH one is right',
+        bodyEn: `- **Chatbot**: Q&A, writing/editing text, explaining — one turn, no actions.
+- **Workflow**: a KNOWN process — "summarize → extract keywords → save to DB". Fixed steps, the LLM plugged in as a smart function. Fast, cheap, testable.
+- **Agent**: the number of steps or their order is UNKNOWN — "find and fix the bug in this repo", "research topic X". You need to observe results to know what to do next.
+
+Rule of thumb: if you can draw a fixed flowchart of the solution → it's a workflow, not an agent.`,
+      },
+      {
+        headingEn: 'FAILURE — using an agent for a workflow\'s job',
+        bodyEn: `The task "read file → summarize → send email" has 3 known steps. Let an agent decide: it may call the wrong tool, loop back, or forget to send the mail — and burn 10 LLM turns instead of 1 pipeline.
+
+Conversely, a rigid workflow for "debug the repo" breaks the moment a file isn't where it assumed — an agent reads the error and changes course.`,
+      },
+      { headingEn: 'PRACTICE', bodyEn: 'The agent-loop simulation lab from Module 1 — run it again with fresh eyes: this is the difference between "a fixed chain of steps" and "the LLM decides each iteration".' },
+    ],
+    quizEn: [
+      {
+        promptEn: 'The CORE difference between a workflow and an agent?',
+        optionsEn: [
+          'Agents use bigger models',
+          'Workflow: code decides the steps; Agent: the LLM decides the next step each iteration',
+          'Agents have more tools',
+          'Workflows do not use LLMs'],
+        explanationEn: 'Defined by "who controls the control flow": code (workflow) or the model (agent).',
+      },
+      {
+        promptEn: 'Task: "extract the date from an email and save to calendar". Does it need an agent?',
+        optionsEn: [
+          'Yes — it uses AI',
+          'No — the process is known in advance; a 2-step workflow is enough, cheaper and more predictable',
+          'Yes because it has 2 steps',
+          'It cannot be done'],
+        explanationEn: 'If you can draw a fixed flowchart = workflow. An agent is only worth it when step count/order is unknown.',
+      },
+      {
+        promptEn: 'An agent is always better than a workflow because it is "smarter".',
+        explanationEn: 'An agent pays in cost, latency, and unpredictability. A fixed workflow wins when the process is known.',
+      },
+      {
+        promptEn: 'The sign a problem REALLY needs an agent?',
+        optionsEn: [
+          'Many files involved',
+          'Step count/order is unknown in advance — you must observe results to decide next',
+          'The user wants AI',
+          'The task is complex'],
+        explanationEn: 'The deciding criterion: emergent control flow (cannot be predetermined) → agent; otherwise workflow.',
+      },
+    ],
+    conceptEn: [
+      { definitionEn: 'A fixed chain of steps decided by code — the LLM acts as a function inside it.' },
+      { definitionEn: 'A system where the LLM picks the next step in a loop based on observations.' },
+      { definitionEn: 'The action order emerges at runtime, not written in advance — the definition of an agent.' },
+    ],
+    projectConnectionEn: 'Your harness is an Agent by the true definition — the LLM picks a tool each iteration. But this lesson teaches you when NOT to use one — a more important engineering skill than building.',
+  },
+
+  'm5-l2': {
+    titleEn: 'Agent Loop & Orchestration',
+    objectivesEn: [
+      'Explain the full lifecycle: observe → decide → act → observe',
+      'List every stop condition: final_answer, budget, timeout, no-progress',
+      'The role of the orchestrator — the coordinator that is not "smart"',
+    ],
+    sectionEn: [
+      {
+        headingEn: 'WHY',
+        bodyEn: `The Agent Loop is the heart of the harness — and it is ORDINARY code: a while loop, a switch, a budget counter. The "intelligence" lives in the LLM; the "engineering" lives in making that loop safe, bounded, and auditable.
+
+Orchestration = the coordination around the loop: who supplies the task, who supplies the budget, who receives the result, who handles it when the loop fails.`,
+      },
+      { headingEn: 'WHAT — the lifecycle of one iteration' },
+      {
+        headingEn: 'HOW — the four stop conditions',
+        bodyEn: `1. **final_answer** — the MAIN stop condition: the model declares done (but must be verified!).
+2. **max_iterations** — the budget: out of turns → stop, report "did not finish within budget".
+3. **timeout/wall-clock** — a total time limit, catching even slow individual calls.
+4. **no-progress** — N consecutive iterations with no useful observation/successful tool → it's spinning, cut early.
+
+A "safe" loop has ALL FOUR — each catches a different stuck mode.`,
+      },
+      { headingEn: 'The orchestrator wrapping the loop', bodyEn: 'The orchestrator is a "non-intelligent manager": it doesn\'t decide what to do (the LLM does) — it only grants budget, calls the right things, logs, and forces stops when needed.' },
+      {
+        headingEn: 'FAILURE — the loop\'s stuck modes',
+        bodyEn: `- **Infinite loop**: the LLM never returns final_answer → only max_iterations saves you.
+- **Fast-fail loop**: tool fails → LLM retries identically → fails → ... no-progress catches this.
+- **Verify-bypass**: the model says "done" → you believe it → the result doesn't exist. Always verify with evidence.
+- **Silent stop**: the loop stops without recording why → impossible to debug.`,
+      },
+      { headingEn: 'PRACTICE', bodyEn: 'Simulation lab: step through an agent run one step at a time and watch the state machine transition — see budget and stop conditions working firsthand.' },
+    ],
+    quizEn: [
+      {
+        promptEn: 'In an agent loop, where does the "smart" part live?',
+        optionsEn: [
+          'The while loop',
+          'The LLM deciding the action each iteration — the loop only coordinates, enforces budget, logs',
+          'The executor',
+          'The tool registry'],
+        explanationEn: 'The loop is ordinary code; the intelligence is the LLM\'s decision each iteration. This distinction helps you debug in the right place.',
+      },
+      {
+        promptEn: 'Why must a final_answer be verified before being believed?',
+        optionsEn: [
+          'No need',
+          'The LLM can declare done when it isn\'t — verify with objective evidence (file? tests pass?) before accepting',
+          'To slow things down',
+          'The API requires it'],
+        explanationEn: 'What the model says ≠ truth. The verifier is the shield against "false success" — an agent\'s most dangerous failure.',
+      },
+      {
+        promptEn: 'The agent calls the same tool, failing 3 times in a row with unchanged args. Which stop condition catches it?',
+        optionsEn: [
+          'max_iterations (eventually)',
+          'no-progress detection — stops EARLY instead of waiting out the budget',
+          'None of them',
+          'final_answer'],
+        explanationEn: 'No-progress = detecting "spinning without advancing" and cutting early — saves budget.',
+      },
+      {
+        promptEn: 'A safe loop only needs max_iterations.',
+        explanationEn: 'You need multiple layers: max_iterations + wall-clock timeout + no-progress + verify. Each layer catches a different stuck mode.',
+      },
+      {
+        promptEn: 'Should the orchestrator contain logic that "decides which tool to use"?',
+        optionsEn: [
+          'Yes — it orchestrates',
+          'No — deciding is the LLM\'s job; the orchestrator only grants budget, calls the right things, forces stops, logs',
+          'Only for hard tasks',
+          'Depends'],
+        explanationEn: 'Separate "coordination" (orchestrator, deterministic) from "deciding" (LLM) — each part is testable.',
+      },
+    ],
+    conceptEn: [
+      { definitionEn: 'The rhythm of one iteration: read state → LLM picks → execute → record observation.' },
+      { definitionEn: 'Stop conditions: final_answer, budget, timeout, no-progress — you need the full set.' },
+      { definitionEn: 'The deterministic coordination layer: grants budget, forces stops, logs — never decides.' },
+      { definitionEn: 'Detecting N iterations without progress → cut early instead of draining the budget.' },
+    ],
+    projectConnectionEn: 'The Agent Loop in the Project Workspace is exactly this code: observe-decide-act, 4 stop conditions, verify before trusting final_answer. You will implement it in milestone ms5.',
+  },
+
+  'm5-l3': {
+    titleEn: 'Task Analysis & Planning',
+    objectivesEn: [
+      'Decompose a vague task into verifiable subtasks',
+      'Represent a plan as data (not free text)',
+      'Recognize planning failures: too vague, wrong order, unverifiable',
+    ],
+    sectionEn: [
+      {
+        headingEn: 'WHY',
+        bodyEn: `"Fix the bug" is not a task — it's a vague request. A good agent isn't the "smartest" one, it's the one that turns a vague request into **a sequence of specific, ordered, verifiable subtasks**.
+
+A plan = a map. No plan = the agent gropes step by step, gets lost, doesn't know when it's done. A bad plan = a wrong map — worse, because it gives a false sense of progress.`,
+      },
+      {
+        headingEn: 'WHAT',
+        bodyEn: `- **Task understanding**: extract from input — goal, constraints, available data, the "done" criteria.
+- **Decomposition**: split the task into subtasks small enough for one tool_call each.
+- **Structured plan**: the plan is DATA — a list of steps {id, action, done, result} — not a paragraph.
+- **Ordering**: subtasks have dependencies — "read the file" before "edit the file".
+- **Replanning**: when reality breaks the plan (file doesn't exist) → fix the plan, don't kill the run.`,
+      },
+      { headingEn: 'HOW — a plan is data, not prose', bodyEn: 'Plan-as-data enables: marking done, tracking progress, putting it in state, letting the verifier read it. The last step should always be VERIFY — "run tests to prove the fix works".' },
+      {
+        headingEn: 'Planning failure modes',
+        tableEn: {
+          headerEn: ['Failure', 'Sign', 'Fix'],
+          rowsEn: [
+            ['Plan too vague', '"understand the code then fix" — cannot map to a tool_call', 'Each step must bind to 1 tool + concrete args'],
+            ['Wrong order/dependencies', 'editing the file before reading it', 'Order by dependency: read→understand→edit→test'],
+            ['No verification', 'no "run tests/check result" step', 'The last step is always objective verification'],
+            ['Rigid plan, no replanning', 'step 1 fails → the whole run dies', 'Replan when reality differs from assumptions'],
+          ],
+        },
+      },
+      {
+        headingEn: 'FAILURE — a pretty plan but a different reality',
+        bodyEn: `The plan assumes the file exists; step 1 returns "not found". A rigid agent still does step 2 against a missing file → every later step is garbage.
+
+Fix: each step carries an "expectation" (the file must exist after this step); if the expectation breaks → replan (change the plan), don't march on blind.`,
+      },
+      { headingEn: 'PRACTICE', bodyEn: 'Lab CLI-05: read planner.py in the harness repo — see how a plan is represented and updated in real code.' },
+    ],
+    quizEn: [
+      {
+        promptEn: 'Why should a plan be data (a structured list of steps) rather than a paragraph?',
+        optionsEn: [
+          'It looks nicer',
+          'It can be marked done, progress-tracked, stored in state, read by the verifier and the LLM — free text cannot',
+          'It is faster',
+          'The LLM likes JSON'],
+        explanationEn: 'Plan-as-data = the plan is state, manipulable by code. Plan-as-prose = only a human reader understands it.',
+      },
+      {
+        promptEn: 'The last step of a good plan is usually?',
+        optionsEn: [
+          'Report done',
+          'VERIFY — run tests / check objective evidence that the goal was met',
+          'Save the file',
+          'Call the LLM again'],
+        explanationEn: 'A plan without a verification step = "finished but unknown if right" — false success.',
+      },
+      {
+        promptEn: 'Step 1 assumes a file exists but it doesn\'t. The agent should?',
+        optionsEn: [
+          'Continue the plan',
+          'Abort the run',
+          'Replan — when reality differs from assumptions, fix the plan (change path, create file, ask back), don\'t march on blind',
+          'Skip step 1'],
+        explanationEn: 'A plan is a hypothesis — when reality breaks it, adjust. Continuing blindly = working on wrong assumptions.',
+      },
+      {
+        promptEn: 'A good subtask is one that maps 1-1 onto a tool_call.',
+        explanationEn: 'If a subtask is too vague to reduce to one concrete action → it needs to be split further.',
+      },
+    ],
+    conceptEn: [
+      { definitionEn: 'Splitting a vague task into subtasks small enough to map to tool_calls.' },
+      { definitionEn: 'The plan is a data structure in state — not free text.' },
+      { definitionEn: 'Fixing the plan when reality differs from assumptions — instead of aborting or marching blind.' },
+      { definitionEn: 'The condition each step must satisfy — breaking it signals a replan.' },
+    ],
+    projectConnectionEn: 'The harness\'s Planner produces plan-as-data at run start, marks done each step, and replans when an observation breaks an expectation — living right inside the Agent Loop.',
+  },
+
+  'm5-l4': {
+    titleEn: 'Tool Registry & Tool Execution',
+    objectivesEn: [
+      'Design tool schemas: name, description, params — enough for the LLM to choose correctly',
+      'Separate the Registry (lookup) from the Executor (execution + error catching)',
+      'Validate a tool_call before running: does the tool exist? are args valid?',
+    ],
+    sectionEn: [
+      {
+        headingEn: 'WHY',
+        bodyEn: `Tools are how the agent "touches the world". A badly designed tool — vague name, wrong description, unclear args — makes the LLM pick wrong or call wrong args repeatedly. A good tool = the LLM guesses correct usage just from reading the schema.
+
+Two separate responsibilities often get mixed: **Registry** = "which tools exist, with what schemas" (data); **Executor** = "run a tool_call safely" (behavior).`,
+      },
+      { headingEn: 'WHAT — a tool schema descriptive enough for the LLM to choose', bodyEn: 'A schema has 2 audiences: the LLM (reads the description to pick + fill args) and the executor (reads params to validate). Write descriptions like instructions for a colleague who sees only the description, never the code.' },
+      { headingEn: 'HOW — Registry looks up, Executor executes', bodyEn: 'The Registry knows nothing about running tools; the Executor knows nothing about specific tools — it only needs the contract {tool,args}→{ok,result|error}. Separated = test the executor with a fake registry, add tools without touching the executor.' },
+      {
+        headingEn: 'Validation before execution',
+        bodyEn: `Three questions BEFORE running a tool_call:
+1. Is the tool in the registry? (LLM hallucinated a name → error observation)
+2. Are all required params present? (missing → error naming what's missing)
+3. Are args the right types? (path must be a string, not an int)
+
+Only then call fn. Every violation → an error observation with detail — the LLM self-corrects next iteration, no crash.`,
+      },
+      {
+        headingEn: 'FAILURE',
+        bodyEn: `- Vague tool descriptions ("handle files") → the LLM confuses read_file with edit_file.
+- No args validation → a tool receives path=null → an exception deep in the code, hard to understand.
+- The Executor calls functions directly without the registry → can't add tools dynamically, no centralized logging.`,
+      },
+      { headingEn: 'PRACTICE', bodyEn: 'Lab CLI-05: find registry.py and executor.py in the repo, read the contract between them. The m5-l4 Python lab has you code an executor with all 3 validation layers.' },
+    ],
+    quizEn: [
+      {
+        promptEn: 'Who does a tool schema serve?',
+        optionsEn: [
+          'Only people reading code',
+          'The LLM (picks the tool + fills args from the description) AND the executor (validates params)',
+          'Only the LLM',
+          'Only the executor'],
+        explanationEn: 'Two audiences: the model reads the description to decide; the executor reads params to check.',
+      },
+      {
+        promptEn: 'Why separate the Registry from the Executor?',
+        optionsEn: [
+          'More files',
+          'Registry = data (which tools/what schemas), Executor = behavior (running safely) — testable apart, adding tools doesn\'t touch the executor',
+          'Faster',
+          'Mandatory'],
+        explanationEn: 'Separation of concerns: lookup vs execution. The executor only needs the contract, not the specific tools.',
+      },
+      {
+        promptEn: 'A tool_call is missing required param "path". Executor?',
+        optionsEn: [
+          'Run with None',
+          'Return an error observation {"error":"missing_arg: path"} before calling fn — fail fast, clearly, the LLM self-corrects',
+          'Guess the path',
+          'Crash'],
+        explanationEn: 'Validate before execute: missing_arg → a specific error → the LLM fills it in next iteration.',
+      },
+      {
+        promptEn: 'Writing tool descriptions like docstrings for human readers is enough.',
+        explanationEn: 'A description is a prompt for the MODEL — it must say clearly "when to use this tool, when not to" so the LLM picks correctly.',
+      },
+    ],
+    conceptEn: [
+      { definitionEn: 'A tool specification: name/description/params — enough for the LLM to choose and the executor to validate.' },
+      { definitionEn: 'Looks up tools by name + holds schemas — data, not behavior.' },
+      { definitionEn: 'Executes a tool_call safely: validate → call → wrap the result/error.' },
+      { definitionEn: 'Check existence + args sufficiency/type BEFORE running — fail fast and clear.' },
+    ],
+    projectConnectionEn: 'Registry + Executor are two components in your harness: the Registry holds tool schemas for the LLM, the Executor validates then runs — the contract {tool,args}→observation.',
+  },
+
+  'm5-l5': {
+    titleEn: 'State, Memory & Context Management',
+    objectivesEn: [
+      'Distinguish execution state, short-term memory, and long-term memory',
+      'Build a context window: choose what goes into the prompt each iteration',
+      'Handle context limits: trim, summarize, externalize',
+    ],
+    sectionEn: [
+      {
+        headingEn: 'WHY',
+        bodyEn: `The LLM has no memory — every call is a fresh "forget everything". The agent's memory lives entirely in what YOU put into the messages each call. This is context management — the most important and least understood piece of engineering.
+
+Too little → the agent "loses memory", repeats itself, re-asks. Too much → context window overflows, tokens burn, and the model "drowns" in noise.`,
+      },
+      {
+        headingEn: 'WHAT — three layers of "memory"',
+        tableEn: {
+          headerEn: ['Layer', 'What it is', 'Lives how long', 'Example in the harness'],
+          rowsEn: [
+            ['Execution state', 'Current run data: task, plan, i, observations', 'One run', 'The state dict you\'ve seen'],
+            ['Short-term / working memory', 'The context put into the prompt each call — a subset of state', 'One call', 'The N most recent observations'],
+            ['Long-term memory', 'Knowledge across runs — notes files, vector stores', 'Many runs', 'A lessons.md the agent writes itself'],
+          ],
+        },
+      },
+      { headingEn: 'HOW — building the context window each iteration', bodyEn: 'Three context levers: (1) send the most-recent instead of everything, (2) summarize the old part, (3) compact long observations (log → head+tail). Preserve the budget without losing decision-critical info.' },
+      {
+        headingEn: 'When context hits the ceiling',
+        bodyEn: `Strategies in priority order:
+1. **Compact** — compress each observation (head/tail instead of full).
+2. **Window** — keep only the K most recent observations + summarize the old.
+3. **Externalize** — write long results to a file; keep only path + summary in context. "Content is in out.txt" instead of pasting 10KB.
+4. **Selective forgetting** — a failed observation that's been overcome can be dropped entirely.`,
+      },
+      {
+        headingEn: 'FAILURE',
+        bodyEn: `- Dumping a 10,000-line log file into the prompt → context overflow, the model loses the system prompt → erratic behavior.
+- Summarizing away DECISION-CRITICAL details (which path was edited, which command ran) → the agent repeats old work.
+- Empty state between two calls → the agent "forgets" what it was doing → re-asks the task.`,
+      },
+      { headingEn: 'PRACTICE', bodyEn: 'Python lab: write build_messages that trims+compacts observations to fit the token budget — real context management skill.' },
+    ],
+    quizEn: [
+      {
+        promptEn: 'What is the "memory" of an LLM agent, really?',
+        optionsEn: [
+          'The LLM remembers between calls',
+          'The messages you put into each call — the LLM is stateless; memory is the context you build',
+          'The model\'s database',
+          'The server\'s RAM'],
+        explanationEn: 'Each call is independent — "remembering" = you re-feeding history/observations into the prompt.',
+      },
+      {
+        promptEn: 'A tool returns an 8,000-line log. The right way into context?',
+        optionsEn: [
+          'Send it all',
+          'Compact: head + tail + line count (e.g. first 20 lines, last 20, "…7960 lines…")',
+          'Drop it entirely',
+          'Upload the file to the LLM'],
+        explanationEn: 'Compacting keeps decision-critical info (errors are usually at the log\'s tail) without burning context.',
+      },
+      {
+        promptEn: 'Which strategy is NOT reasonable when context is nearly full?',
+        optionsEn: [
+          'Keep the K most recent observations',
+          'Summarize the older part',
+          'Write long results to a file, keep only the path',
+          'Send the whole history — the model copes'],
+        explanationEn: 'Sending everything = overflowing the window → a failed call or a lost system prompt. You must actively manage the budget.',
+      },
+      {
+        promptEn: 'Summarizing old history is always safe — as long as it\'s shorter.',
+        explanationEn: 'Summaries lose decision details (which path was edited, which command ran) → the agent may repeat work. Keep "what was decided".',
+      },
+    ],
+    conceptEn: [
+      { definitionEn: 'The token budget of a call — must be built selectively, not dumped wholesale.' },
+      { definitionEn: 'The subset of state put into the prompt each call — different from all of state.' },
+      { definitionEn: 'Compressing observations/history keeping decision-critical info, dropping noise.' },
+      { definitionEn: 'Large results go to a file; context keeps only a pointer (path + summary).' },
+    ],
+    projectConnectionEn: 'The Context Builder in the harness is this build_messages function — selecting system + task + plan + the K most recent compacted observations. This is where "memory" really lives.',
+  },
+
+  'm5-l6': {
+    titleEn: 'Verification, Reliability & Recovery',
+    objectivesEn: [
+      'Distinguish "the agent says it\'s done" from "the work is actually done" — and verify with evidence',
+      'Design retry/recovery by error type (transient vs deterministic)',
+      'Keep execution bounded: everything has a limit',
+    ],
+    sectionEn: [
+      {
+        headingEn: 'WHY — false success is the most dangerous error',
+        bodyEn: `When an agent crashes you SEE the error. But an agent answering "Fixed!" when the file never changed — you believe it, deploy, and the bug lives on. False success = the agent "lies" unintentionally while the system doesn't check.
+
+An agent's reliability isn't "how good is the LLM" — it's "does the system catch it when the LLM is wrong". The Verifier is that shield.`,
+      },
+      { headingEn: 'WHAT — verify with evidence, not faith', bodyEn: 'The verifier asks: "which REAL-WORLD conditions prove the task done?" — does the file exist? do tests pass? does output match? Not "did the agent say it\'s done".' },
+      {
+        headingEn: 'Recovery by error type',
+        tableEn: {
+          headerEn: ['Error', 'Type', 'Recovery'],
+          rowsEn: [
+            ['Tool timeout/network', 'Transient', 'Retry with backoff, max N times'],
+            ['Tool reports file_not_found', 'Deterministic', 'No retry — hand the error to the LLM to change approach'],
+            ['LLM returns broken JSON', 'Model', 'Retry with a schema-reminding prompt (max 2-3)'],
+            ['Verify fails (agent says done but isn\'t)', 'Logic', 'Record a "verify_failed" observation → LLM keeps working'],
+            ['Out of budget', 'Resource', 'Stop gracefully, report "did not finish within budget"'],
+          ],
+        },
+      },
+      {
+        headingEn: 'Bounded execution — everything has a limit',
+        bodyEn: `A trustworthy run is "locked" by stacked limits:
+- **max_iterations**: loop count.
+- **max_seconds**: total wall-clock.
+- **per-call timeout**: each tool/LLM call.
+- **max_retries**: per error type.
+- **token budget**: total tokens burned.
+
+The principle: NO resource is infinite. An unbounded agent is a cost hole.`,
+      },
+      {
+        headingEn: 'FAILURE — the agent "mis-believes"',
+        bodyEn: `- The verifier asks the LLM "is it right?" → LLM says "yes" → circular confirmation. Must check objective evidence.
+- Blindly retrying a deterministic error (wrong path) → 5 identical failures, tokens burned.
+- No limits at all → one hung run burning API overnight.`,
+      },
+      { headingEn: 'PRACTICE', bodyEn: 'Lab CLI-06: read a FAILED agent run\'s trace — find where the verifier caught a false claim, and where recovery was right/wrong.' },
+    ],
+    quizEn: [
+      {
+        promptEn: 'Why is false success more dangerous than an obvious crash?',
+        optionsEn: [
+          'It isn\'t',
+          'A crash shows the error; false success slips past unnoticed — the file never changed yet the agent reported "done"',
+          'Crashes cost more',
+          'False success is easy to fix'],
+        explanationEn: 'A silent error (false success) passes every detection → a wrong result gets believed as right.',
+      },
+      {
+        promptEn: 'The correct way to verify an agent\'s result?',
+        optionsEn: [
+          'Ask the LLM "are you sure?"',
+          'Check objective evidence: does the file exist/change, do tests pass — don\'t trust the claim',
+          'Trust it if the agent sounds confident',
+          'Run it again'],
+        explanationEn: 'Evidence independent of the LLM (filesystem, test output) — never use the possibly-wrong source to confirm itself.',
+      },
+      {
+        promptEn: 'A tool returns "file_not_found". Correct recovery?',
+        optionsEn: [
+          'Retry 5 times',
+          'No retry — hand an error observation to the LLM to change approach (deterministic error)',
+          'Crash',
+          'Create an empty file'],
+        explanationEn: 'Deterministic error: retrying identical args gives identical results. The LLM must see the error to change course.',
+      },
+      {
+        promptEn: 'Bounded execution means only limiting the loop count.',
+        explanationEn: 'You need stacked limits: iterations + wall-clock + per-call timeout + retries + tokens. Each catches a different stuck mode.',
+      },
+    ],
+    conceptEn: [
+      { definitionEn: 'The agent reports done when it isn\'t — the most dangerous silent error.' },
+      { termEn: 'Verification (ground truth)', definitionEn: 'Checking objective evidence (file/test/output), not trusting claims.' },
+      { definitionEn: 'Temporary errors are retryable; fixed errors require changing approach.' },
+      { definitionEn: 'Every resource has a limit: iterations, time, retries, tokens.' },
+    ],
+    projectConnectionEn: 'The Verifier in the harness is this component: takes a final_answer claim, checks objective evidence, returns pass/fail + evidence. This is what makes the agent "trustworthy".',
+  },
+
+  'm5-l7': {
+    titleEn: 'Single Agent vs Multi-Agent',
+    objectivesEn: [
+      'Explain the orchestrator + workers model and when it\'s worth it',
+      'Evaluate coordination cost: communication overhead, handoff errors',
+      'Recognize when multi-agent is over-engineering',
+    ],
+    sectionEn: [
+      {
+        headingEn: 'WHY',
+        bodyEn: `"Multiple agents" sounds like "more powerful" — but each added agent is another source of randomness + another communication channel that can break. Two agents talking = two LLM turns + one chance to misunderstand each other.
+
+Multi-agent is only worth it when: the task splits into independent parts, each part needs its own context/tools, and the benefit of parallelism/specialization beats coordination cost.`,
+      },
+      { headingEn: 'WHAT — orchestrator + workers' },
+      {
+        headingEn: 'When multi-agent IS vs ISN\'T worth it',
+        tableEn: {
+          headerEn: ['Situation', 'Verdict', 'Reason'],
+          rowsEn: [
+            ['Simple task, one chain of steps', 'Single agent', 'Coordination cost > benefit'],
+            ['Task splits independently (parallel research)', 'Multi may be worth it', 'Parallelism + separate contexts'],
+            ['Parts need very different tools/contexts', 'Multi may be worth it', 'Each worker specialized'],
+            ['"Sounds cool" but the task is sequential', 'Single', 'Multi only adds LLM turns + break points'],
+          ],
+        },
+      },
+      {
+        headingEn: 'Coordination cost — the real numbers',
+        bodyEn: `Each handoff between agents: the orchestrator must ENCODE the subtask (losing original info), the worker runs (many LLM calls), returns a result (re-encoded), the orchestrator UNDERSTANDS the result (another call). One subtask can cost 5-10x the tokens of doing it yourself.
+
+And every handoff is an information-loss point: the orchestrator says "fix the bug" — the worker doesn't know which bug, which file, what's been tried.`,
+      },
+      {
+        headingEn: 'FAILURE — multi-agent gone wrong',
+        bodyEn: `- The orchestrator hands off a vague subtask → the worker goes the wrong direction, returns garbage.
+- Workers depend on each other but run in parallel → one waits for the other, logical deadlock.
+- Worker results pass through summary layers → critical details are lost returning to the orchestrator.
+- More agents = more nondeterminism sources → debugging multiplies.`,
+      },
+      { headingEn: 'PRACTICE', bodyEn: 'Simulation lab: watch an orchestrator distribute subtasks — and count the LLM calls burned vs a single agent.' },
+    ],
+    quizEn: [
+      {
+        promptEn: 'When is multi-agent REALLY justified?',
+        optionsEn: [
+          'Always — more is better',
+          'When the task splits into independent parts needing separate contexts/tools, and the benefit beats coordination cost',
+          'When the task is hard',
+          'When you have many GPUs'],
+        explanationEn: 'Multi-agent pays coordination cost — only worth it when parallelism/specialization gives clear benefit.',
+      },
+      {
+        promptEn: 'The biggest cost of a handoff between orchestrator and worker?',
+        optionsEn: [
+          'CPU',
+          'Information loss (subtask gets compressed) + extra LLM calls to encode/decode — potentially 5-10x tokens',
+          'Memory',
+          'Network'],
+        explanationEn: 'Every handoff = context compression + extra calls — both costly and lossy of critical detail.',
+      },
+      {
+        promptEn: 'Multi-agent is always more accurate because multiple "brains" work together.',
+        explanationEn: 'More agents = more randomness sources + communication break points. If the task can\'t be split independently, multi only adds risk.',
+      },
+      {
+        promptEn: 'Worker A needs worker B\'s result to proceed. Design?',
+        optionsEn: [
+          'Run them in parallel',
+          'This is a sequential dependency — parallelizing doesn\'t help; one agent doing the chain is simpler',
+          'Add worker C',
+          'The orchestrator does it itself'],
+        explanationEn: 'Inter-worker dependencies break the reason for parallelism — it\'s inherently a chain; a single agent is cleaner.',
+      },
+    ],
+    conceptEn: [
+      { definitionEn: 'The coordinating agent: splits subtasks, delegates to workers, aggregates results.' },
+      { definitionEn: 'A sub-agent specialized for one job, with its own context/tools.' },
+      { definitionEn: 'Handoff cost: encoding subtasks + extra calls + information loss.' },
+      { definitionEn: 'Handing work to a worker — only worth it when the work is independent and specialized.' },
+    ],
+    projectConnectionEn: 'The harness you build is a SINGLE agent — the right choice for most tasks. This lesson teaches you when and why NOT to multiply it.',
+  },
+};
+
+applyEn(m5Lessons, EN);

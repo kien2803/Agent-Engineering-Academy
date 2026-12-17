@@ -3,9 +3,15 @@
 
 export type MasteryLevel = 0 | 1 | 2 | 3 | 4;
 
+// Bilingual content: every learner-facing string may carry an optional `*En`
+// twin. `loc*` helpers in i18n.ts pick EN when present, else fall back to VI.
+export type Lang = 'vi' | 'en';
+
 export interface Concept {
   term: string;
   definition: string;
+  termEn?: string;
+  definitionEn?: string;
 }
 
 // ---------- lesson content ----------
@@ -20,11 +26,13 @@ export type SectionType =
 export interface LessonSection {
   type: SectionType;
   heading?: string;
+  headingEn?: string;
   body?: string;             // text/callout/code caption
+  bodyEn?: string;
   code?: { lang: string; source: string };
   diagramId?: string;        // -> diagrams.ts
   mermaid?: string;
-  table?: { header: string[]; rows: string[][] };
+  table?: { header: string[]; rows: string[][]; headerEn?: string[]; rowsEn?: string[][] };
   calloutKind?: 'info' | 'warn' | 'ok' | 'err';
 }
 
@@ -36,10 +44,14 @@ export interface QuizQuestion {
   kind: QuizKind;
   level: MasteryLevel;       // which mastery level this question evidences
   prompt: string;
+  promptEn?: string;
   options?: string[];        // mcq options (or order items to arrange)
+  optionsEn?: string[];
   answer: number | boolean | number[]; // mcq: index, tf: bool, order: correct sequence of option indices
   explanation: string;
+  explanationEn?: string;
   misconception?: string;    // shown when answered incorrectly
+  misconceptionEn?: string;
 }
 
 // ---------- curriculum ----------
@@ -48,22 +60,28 @@ export interface Lesson {
   moduleId: string;
   index: number;
   title: string;
+  titleEn?: string;
   minutes: number;
   objectives: string[];
+  objectivesEn?: string[];
   sections: LessonSection[];
   quiz: QuizQuestion[];
   labIds: string[];
   concepts: Concept[];
   projectComponentId?: string;   // -> project.ts component
   projectConnection: string;     // why this lesson matters for the harness
+  projectConnectionEn?: string;
   hasContent: boolean;           // false = authored later, shown honestly
 }
 
 export interface Milestone {
   id: string;
   title: string;
+  titleEn?: string;
   description: string;
+  descriptionEn?: string;
   deliverable: string;
+  deliverableEn?: string;
   labIds: string[];
 }
 
@@ -71,8 +89,11 @@ export interface Module {
   id: string;
   index: number;
   title: string;
+  titleEn?: string;
   overview: string;
+  overviewEn?: string;
   objectives: string[];
+  objectivesEn?: string[];
   lessons: Lesson[];
   milestone: Milestone;
 }
@@ -107,8 +128,10 @@ export type LabKind = 'simulation' | 'debug' | 'predict' | 'python' | 'cli';
 export interface SimStep {
   id: string;
   title: string;
+  titleEn?: string;
   phase: string;            // INPUT / PLAN / ACT / OBSERVE / OUTPUT ...
   explanation: string;
+  explanationEn?: string;
   state: Record<string, unknown>; // snapshot shown in state inspector
   activeNodes?: string[];   // diagram node ids to highlight
   activeEdges?: string[];   // diagram edge ids
@@ -123,51 +146,67 @@ export interface DebugArtifact {
   id: string;
   kind: 'log' | 'code' | 'fs' | 'config' | 'trace';
   title: string;
+  titleEn?: string;
   content: string;
+  contentEn?: string;
   hidden?: boolean;          // revealed only via a diagnostic
 }
 export interface DebugDiagnostic {
   id: string;
   label: string;
+  labelEn?: string;
   revealsArtifactIds?: string[];
   revealsInfo: string;
+  revealsInfoEn?: string;
 }
 export interface DebugHypothesis {
   id: string;
   label: string;
+  labelEn?: string;
   correct: boolean;
   feedback: string;
+  feedbackEn?: string;
 }
 export interface DebugFix {
   id: string;
   label: string;
+  labelEn?: string;
   correct: boolean;
   feedback: string;
+  feedbackEn?: string;
 }
 export interface DebugScenario {
   symptom: string;
+  symptomEn?: string;
   artifacts: DebugArtifact[];
   diagnostics: DebugDiagnostic[];
   hypotheses: DebugHypothesis[];
   fixes: DebugFix[];
   rootCause: string;
+  rootCauseEn?: string;
 }
 
 export interface PredictExercise {
   code: { lang: string; source: string };
   question: string;
+  questionEn?: string;
   options: string[];        // mcq for MVP
+  optionsEn?: string[];
   answer: number;
   explanation: string;
+  explanationEn?: string;
 }
 
 export interface PythonExercise {
   prompt: string;
+  promptEn?: string;
   starterCode: string;
   expectedStdout: string;   // trimmed compare
   tests: string;            // python asserts appended to user code
   hints: string[];
+  hintsEn?: string[];
   explanation: string;
+  explanationEn?: string;
 }
 
 // ---------- CLI lab (virtual terminal) ----------
@@ -176,6 +215,7 @@ export type CliMode = 'guided' | 'challenge' | 'exploration';
 export interface CliTask {
   id: string;
   text: string;
+  textEn?: string;
 }
 
 // A single evaluation criterion checked against REAL simulated state.
@@ -197,7 +237,8 @@ export type CliCheck =
 
 export interface CliCriterion {
   id: string;
-  desc: string;               // Vietnamese description shown in checklist
+  desc: string;               // description shown in checklist
+  descEn?: string;
   check: CliCheck;
 }
 
@@ -219,8 +260,10 @@ export interface CliExercise {
   modes: CliMode[];
   /** markdown-lite task description (Guided) */
   description: string;
+  descriptionEn?: string;
   /** single-paragraph goal shown in Challenge mode */
   challenge: string;
+  challengeEn?: string;
   /** ordered human tasks (checklist narrative, separate from auto-eval) */
   tasks: CliTask[];
   /** virtual environment setup */
@@ -238,8 +281,10 @@ export interface CliExercise {
   criteria: CliCriterion[];
   /** progressive hints — revealed one at a time */
   hints: string[];
+  hintsEn?: string[];
   /** explanation shown when all criteria pass */
   completionNote: string;
+  completionNoteEn?: string;
 }
 
 export interface Lab {
@@ -247,7 +292,9 @@ export interface Lab {
   moduleId: string;
   kind: LabKind;
   title: string;
+  titleEn?: string;
   brief: string;
+  briefEn?: string;
   scenario?: SimScenario;
   debug?: DebugScenario;
   predict?: PredictExercise;
@@ -259,7 +306,9 @@ export interface Lab {
 export interface ProjectComponent {
   id: string;
   name: string;
+  nameEn?: string;
   responsibility: string;
+  responsibilityEn?: string;
   inputs: string[];
   outputs: string[];
   dependsOn: string[];      // component ids
@@ -269,6 +318,8 @@ export interface ProjectMilestone {
   id: string;
   moduleId: string;
   title: string;
+  titleEn?: string;
   description: string;
+  descriptionEn?: string;
   componentIds: string[];
 }

@@ -395,3 +395,338 @@ def evaluate(agent, benchmark=BENCHMARK, trials=3):
     projectConnection: 'Evaluation component của harness chạy benchmark cố định → report {success_rate, failures-by-type, latency, tokens} — đây là cách bạn CHỨNG MINH agent hoạt động ở Module 8.',
   },
 ];
+
+// ── English translations ──────────────────────────────────────
+import { applyEn, type LessonEn } from './i18n';
+
+const EN: Record<string, LessonEn> = {
+  'm7-l1': {
+    titleEn: 'Software Testing Fundamentals',
+    objectivesEn: [
+      'Distinguish unit / integration / end-to-end tests and when to use each',
+      'Write test cases with clear assertions: arrange → act → assert',
+      'Use mocks to test side-effecting code without real calls',
+    ],
+    sectionEn: [
+      {
+        headingEn: 'WHY',
+        bodyEn: `Tests aren't "extra work written later" — they're how you KNOW code is right. Without tests, every change is a gamble: "probably still works". With tests, refactoring is safe: change, run, green = confidence.
+
+For agents: you do NOT test the LLM (it's random) — you test the code around it: parse_decision, execute_tool, verify. Mock the LLM to test the loop deterministically.`,
+      },
+      {
+        headingEn: 'WHAT — the three test tiers (test pyramid)',
+        tableEn: {
+          headerEn: ['Tier', 'What it tests', 'Characteristics', 'Harness example'],
+          rowsEn: [
+            ['Unit', 'A single function/class', 'Fast, many, at the base', 'parse_decision returns the right decision'],
+            ['Integration', 'A few components wired together', 'Medium', 'loop + executor + fake registry'],
+            ['End-to-end', 'The whole system, a real use case', 'Slow, few, at the top', 'running a complete task'],
+          ],
+        },
+      },
+      { headingEn: 'HOW — arrange / act / assert', bodyEn: 'A good test: independent (doesn\'t depend on other tests), deterministic (same result 100 runs), and has SPECIFIC asserts — not just "ran to completion". Mocking the LLM turns loop-testing from "expensive + unpredictable" into "fast + deterministic".' },
+      {
+        headingEn: 'FAILURE — bad tests are worse than no tests',
+        bodyEn: `- A test asserting nothing → a meaningless "pass", false sense of safety.
+- Tests depending on run order → test B fails because test A left state.
+- Tests calling the real API → slow, costly, fails on network hiccups — this is why mocks exist.
+- Testing implementation (touching internals) instead of behavior → refactoring breaks tests though code is right.`,
+      },
+      { headingEn: 'PRACTICE', bodyEn: 'Python lab: write a unit test for a tool executor — arrange a fake registry, act a tool_call, assert the right observation.' },
+    ],
+    quizEn: [
+      {
+        promptEn: 'How do unit tests differ from end-to-end tests?',
+        optionsEn: [
+          'They don\'t',
+          'Unit = testing one function in isolation (fast, many); E2E = testing the whole system on a real use case (slow, few)',
+          'Unit is for backend',
+          'E2E is faster'],
+        explanationEn: 'The pyramid: many fast unit tests at the base, few slow E2E tests at the top.',
+      },
+      {
+        promptEn: 'Why mock the LLM when testing the agent loop?',
+        optionsEn: [
+          'To test the model',
+          'A real LLM is expensive + random; a deterministic mock lets you test loop LOGIC (stop conditions, observation recording) quickly and repeatably',
+          'Mocks are more accurate than LLMs',
+          'No mock needed'],
+        explanationEn: 'You test the CODE (loop, executor), not the model. Swapping the LLM for a mock = deterministic tests.',
+      },
+      {
+        promptEn: 'What is the arrange-act-assert structure?',
+        optionsEn: [
+          'Three test types',
+          'Prepare data → run the behavior → check the expected result — the skeleton of every test case',
+          'Three files',
+          'Only for unit tests'],
+        explanationEn: 'AAA = the test-writing pattern: separate setup, action, verification — readable, debuggable.',
+      },
+      {
+        promptEn: 'A test with no asserts that doesn\'t crash is still a good test.',
+        explanationEn: 'No assert = only checking "it didn\'t explode" — no correctness verification. A test must have specific expectations.',
+      },
+    ],
+    conceptEn: [
+      { definitionEn: 'Many unit tests (fast) → fewer integration → very few E2E (slow) at the top.' },
+      { definitionEn: 'The test skeleton: setup → action → verification.' },
+      { definitionEn: 'A deterministic stand-in for an expensive/random dependency (LLM, API, time).' },
+      { definitionEn: 'A specific expectation about the result — the core of a test case.' },
+    ],
+    projectConnectionEn: 'The harness test suite: unit for parser/executor/verifier, integration for the loop with a mock LLM, E2E for a sample task — milestone ms7.',
+  },
+
+  'm7-l2': {
+    titleEn: 'Debugging & Root Cause Analysis',
+    objectivesEn: [
+      'Apply the debugging process: reproduce → isolate → hypothesize → verify → fix',
+      'Read a stack trace: find where it EXPLODED vs where the error ORIGINATED',
+      'Distinguish fixing symptoms vs fixing root cause',
+    ],
+    sectionEn: [
+      {
+        headingEn: 'WHY',
+        bodyEn: `Debugging is the skill separating engineers from patch-workers. Beginners debug by "try changing things"; engineers debug by process: reproduce, narrow down, hypothesize, verify, fix, confirm.
+
+In an agent system with an LLM (random) + tools (side effects) + state — methodical debugging is mandatory; you cannot "guess" your way through.`,
+      },
+      {
+        headingEn: 'WHAT — the 6-step process',
+        bodyEn: `1. **Reproduce** — make the error happen again, repeatably. Can't reproduce = don't yet understand the trigger conditions.
+2. **Read evidence** — stack trace, logs, error messages. Read BOTTOM-UP (where it blew up → where it originated).
+3. **Isolate** — narrow down: remove components until only the smallest error-causing piece remains.
+4. **Hypothesize** — "if X then Y" — a TESTABLE hypothesis, not "probably a bug".
+5. **Verify** — an experiment confirming/refuting the hypothesis.
+6. **Fix + confirm** — fix, re-run the reproduce case, add a regression test.`,
+      },
+      { headingEn: 'HOW — reading a stack trace', bodyEn: 'Where it EXPLODED (last line) ≠ where the error ORIGINATED. A missing file could come from: a wrong path the LLM passed, a bad path join in the executor, or a genuinely absent file. The trace only gives you the STARTING POINT of the investigation.' },
+      {
+        headingEn: 'Root cause vs symptom',
+        bodyEn: `Symptom: "the agent returns empty". Root cause: "the LLM returned broken JSON → the parser returns an error → the loop treats it as done".
+
+Patching the symptom: "if output is empty, return 'error'" — hides the problem. Fixing the root: "the parser must distinguish broken JSON from final_answer" — the system gets healthier.
+
+The "5 Whys" rule: keep asking "why" until you reach an actionable cause — stopping at the symptom means it will recur.`,
+      },
+      {
+        headingEn: 'FAILURE — debugging anti-patterns',
+        bodyEn: `- "Randomly change things until it works" — you learn nothing, the bug returns.
+- Reading only the last line of a stack trace → fixing the explosion site instead of the origin.
+- Scattering debug prints and never removing them → log garbage.
+- "Re-run and see if it went away" — a random error doesn't fix itself.`,
+      },
+      { headingEn: 'PRACTICE', bodyEn: 'Two labs: CLI-06 — read a trace + config to find the wrong-path root cause; the "wrong file" debug lab — practicing isolation.' },
+    ],
+    quizEn: [
+      {
+        promptEn: 'The first step when debugging an error?',
+        optionsEn: [
+          'Fix immediately',
+          'Reproduce — make the error happen again, to learn the trigger conditions and verify the fix later',
+          'Delete code',
+          'Ask someone'],
+        explanationEn: 'No reproduction = unknown trigger conditions and no way to know the fix worked.',
+      },
+      {
+        promptEn: 'How should you read a stack trace?',
+        optionsEn: [
+          'Top down',
+          'Bottom up — the explosion is at the bottom; work upward to find the origin (who passed bad input)',
+          'Only the last line',
+          'Randomly'],
+        explanationEn: 'The last line = where it exploded; the cause usually sits a layer above (bad input from a caller).',
+      },
+      {
+        promptEn: 'Fixing symptom vs root cause?',
+        optionsEn: [
+          'Same thing',
+          'Symptom: masking the sign (empty→return "error"). Root cause: fixing the source (the parser mis-distinguishes) — symptoms recur',
+          'Root cause is slower',
+          'No difference'],
+        explanationEn: '"5 Whys" — dig to an actionable cause. Patching a symptom = the bug returns in another form.',
+      },
+      {
+        promptEn: 'The agent fails randomly, unreproducibly. Strategy?',
+        optionsEn: [
+          'Give up',
+          'Add logging/tracing at transition points + run many times to collect patterns — turn "random" into "conditional"',
+          'Fix something',
+          'Switch models'],
+        explanationEn: 'A "random" error = insufficient observability. Collect evidence across runs → find the common condition.',
+      },
+    ],
+    conceptEn: [
+      { definitionEn: 'Making an error repeatable — the prerequisite for understanding it and verifying a fix.' },
+      { termEn: 'Root cause vs symptom', definitionEn: 'The actionable origin vs the surface manifestation — 5 Whys.' },
+      { definitionEn: 'The call chain at explosion time — read bottom-up: exploded → originated.' },
+      { definitionEn: 'A test written after a fix — guarding against recurrence.' },
+    ],
+    projectConnectionEn: 'When the harness fails, you debug by this process: reproduce the task, read trace.jsonl (evidence), isolate the broken link, fix, add a test. Module 7 is the "system-rescue skill".',
+  },
+
+  'm7-l3': {
+    titleEn: 'Logging, Tracing & Observability',
+    objectivesEn: [
+      'Write structured logs (event dicts) instead of scattered prints',
+      'Use a correlation ID to link events of the same run',
+      'Explain a tool call\'s trace from decision → observation',
+    ],
+    sectionEn: [
+      {
+        headingEn: 'WHY',
+        bodyEn: `When the agent fails at 3 AM, you don't have a debugger — you have LOGS. Observability = the ability to answer "what is the system doing / why is it wrong" FROM THE OUTSIDE, without attaching inside.
+
+print("running...") is not observability. A structured log with timestamp + level + run_id + event type is.`,
+      },
+      { headingEn: 'WHAT — structured log vs print', bodyEn: 'A structured log is data, not text. You can grep "tool_call" for run-42, sum ms, replay the lifecycle — print can\'t do that.' },
+      {
+        headingEn: 'HOW — the correlation ID linking one run',
+        bodyEn: `One run produces dozens of events: task_start → 3×(decision, tool_call, observation) → verify → done. Without run_id, three parallel runs interleave their logs.
+
+A **correlation ID** = a single ID attached to EVERY event of the same run. Filtering logs by run_id = replaying a run's entire journey — this is how you "replay" an agent run from logs.`,
+      },
+      { headingEn: 'The trace of a tool call' },
+      {
+        headingEn: 'FAILURE',
+        bodyEn: `- Logging secrets (API keys, tokens) → security leaks through log files.
+- No correlation ID → can't link events of the same run when many run concurrently.
+- Logging too little (just "done") or too much (every byte) → can't debug or drowning.
+- No timestamps → no ordering/timing of steps.`,
+      },
+      { headingEn: 'PRACTICE', bodyEn: 'Lab CLI-06: read a failed run\'s trace.jsonl — use correlation to follow its exact journey and find the broken step.' },
+    ],
+    quizEn: [
+      {
+        promptEn: 'How does a structured log differ from print?',
+        optionsEn: [
+          'They don\'t',
+          'A structured log is data (a dict/JSON with ts, level, run_id, event) — filterable/parseable/replayable; print is drifting text',
+          'Print is faster',
+          'Structured logs are longer'],
+        explanationEn: 'Log-as-data = queryable ("all tool_calls of run-42"). Print is just text.',
+      },
+      {
+        promptEn: 'What problem does a correlation ID (run_id) solve?',
+        optionsEn: [
+          'Speed',
+          'Links every event of one run when many runs interleave — filtering by run_id = replaying a journey',
+          'Security',
+          'Less logging'],
+        explanationEn: 'Without run_id, events of 3 parallel runs interleave — you can\'t tell who did what.',
+      },
+      {
+        promptEn: 'A good tool_call trace should record at minimum?',
+        optionsEn: [
+          'Just "done"',
+          'ts, run_id, iter, event type, tool name, ok, ms — enough to replay and measure timing',
+          'All of memory',
+          'Only errors'],
+        explanationEn: 'Enough fields to: filter by run, see ordering, measure latency, know success — without burning disk.',
+      },
+      {
+        promptEn: 'Logging the full config (including api_key) makes debugging easier.',
+        explanationEn: 'Never log secrets — log "key_present: true", not the value. Logs are an attack surface.',
+      },
+    ],
+    conceptEn: [
+      { definitionEn: 'Log-as-data (dict/JSON) with standard fields — queryable/replayable.' },
+      { definitionEn: 'A unique ID on every event of one run — separating its journey from noise.' },
+      { definitionEn: 'The event sequence of one execution — shows "what happened, in what order".' },
+      { definitionEn: 'The ability to understand a system\'s internals from external outputs (logs/traces/metrics).' },
+    ],
+    projectConnectionEn: 'The Logger/Tracer in the harness writes every event with run_id + iter + ms to trace.jsonl — you\'ll use it to debug every run in Modules 7-8.',
+  },
+
+  'm7-l4': {
+    titleEn: 'Benchmarking & Agent Evaluation',
+    objectivesEn: [
+      'Define agent metrics: success rate, latency, tokens, stability',
+      'Design a repeatable benchmark: a fixed task set + objective pass criteria',
+      'Read an evaluation report and derive improvement decisions',
+    ],
+    sectionEn: [
+      {
+        headingEn: 'WHY',
+        bodyEn: `"My agent works well" — well HOW MUCH? On which tasks? Measured how? Without a benchmark, "improvement" is a feeling — you change the prompt and hope for better. With a benchmark, improvement is numbers: success rate 60% → 78%.
+
+Evaluation turns "AI vibes" into engineering: measure, compare, decide.`,
+      },
+      {
+        headingEn: 'WHAT — agent metrics',
+        tableEn: {
+          headerEn: ['Metric', 'Measures', 'Formula'],
+          rowsEn: [
+            ['Task success rate', 'How many tasks pass verify', 'passed / total'],
+            ['Accuracy', 'Is the result CORRECT (not just done)', 'correct / total'],
+            ['Reliability / stability', 'Same task run N times — consistent?', 'result variance'],
+            ['Latency', 'Time per task', 'p50/p95 of duration'],
+            ['Token efficiency', 'Tokens burned per passing task', 'tokens / pass'],
+            ['Boundedness', 'How many runs stop gracefully vs hang', 'graceful / total'],
+          ],
+        },
+      },
+      { headingEn: 'HOW — a mini benchmark', bodyEn: 'Three pillars of a trustworthy benchmark: (1) fixed tasks — repeatable; (2) objective verify — never trusting the agent\'s word; (3) multiple trials — measuring stability, not one lucky run.' },
+      {
+        headingEn: 'Reading an evaluation report → decisions',
+        bodyEn: `The report returns: success_rate 78%, but failure analysis shows:
+
+- 60% of failures are **timeout** → a latency/slow-tool problem, not intelligence.
+- 30% are **wrong_tool** → unclear tool descriptions, fix the schema.
+- 10% are **verify_fail** → the agent declares done too early.
+
+→ Different action per failure type: timeout → raise limits/optimize; wrong_tool → rewrite descriptions; verify_fail → emphasize verify in the prompt. **The report doesn't just grade — it POINTS at the fix.**`,
+      },
+      {
+        headingEn: 'FAILURE — accidentally cheating the benchmark',
+        bodyEn: `- Benchmark tasks leaking into training/prompts → the agent "memorizes" — keep the benchmark separate.
+- Measuring only 1 trial → luck; a nondeterministic agent needs many runs.
+- Verify = asking the LLM "is it right?" → the agent passes easily; must check evidence.
+- Changing code + benchmark together → can't tell which caused the difference.`,
+      },
+      { headingEn: 'PRACTICE', bodyEn: 'Lab CLI-10: run the eval command in simulation and read an agent run\'s evaluation report.' },
+    ],
+    quizEn: [
+      {
+        promptEn: 'How is an agent\'s success rate correctly measured?',
+        optionsEn: [
+          'The agent reports it',
+          'passed/total where "pass" = verified by objective evidence (file/test/output), not trusting claims',
+          'Number of runs',
+          'Tokens used'],
+        explanationEn: 'Pass = real conditions met (file exists, tests green) — not the agent saying done.',
+      },
+      {
+        promptEn: 'Why run each task multiple trials in a benchmark?',
+        optionsEn: [
+          'Just in case',
+          'Agents are nondeterministic — one pass might be luck; many trials measure STABILITY (is it consistent)',
+          'Higher score',
+          'Mandatory'],
+        explanationEn: 'One run = one sample; many trials → know whether the agent is stable or lucky.',
+      },
+      {
+        promptEn: 'Report: 70% of failures are "timeout". Reasonable action?',
+        optionsEn: [
+          'Switch to a smarter model',
+          'A latency/budget problem — raise timeout, optimize slow tools, trim redundant iterations; NOT an "intelligence" problem',
+          'Add tasks',
+          'Ignore it'],
+        explanationEn: 'Failure classification → points at the fix. Timeout = a time problem, not intelligence.',
+      },
+      {
+        promptEn: 'Using the LLM itself to grade "is the result right" is good objective verification.',
+        explanationEn: 'LLM grading LLM = circular confirmation — the agent passes by sounding plausible. Verify must use objective evidence.',
+      },
+    ],
+    conceptEn: [
+      { definitionEn: 'A fixed task set + objective pass criteria — measuring the agent repeatably.' },
+      { termEn: 'Success rate / Accuracy', definitionEn: 'Pass ratio / correctness ratio — two different metrics.' },
+      { definitionEn: 'Result consistency across trials — a nondeterministic agent must be measured.' },
+      { definitionEn: 'Aggregated metrics + failure classification → pointing the way to improve.' },
+    ],
+    projectConnectionEn: 'The harness\'s Evaluation component runs a fixed benchmark → report {success_rate, failures-by-type, latency, tokens} — this is how you PROVE the agent works in Module 8.',
+  },
+};
+
+applyEn(m7Lessons, EN);

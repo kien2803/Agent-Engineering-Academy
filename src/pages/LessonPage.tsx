@@ -5,6 +5,8 @@ import { diagrams } from '../engine/diagrams';
 import { getLab } from '../engine/labs';
 import { lessonMastery } from '../engine/progress';
 import { useProgress, progressSnapshot } from '../store/useProgress';
+import { useLang } from '../store/useLang';
+import { locLesson, locModule, locLab } from '../engine/i18n';
 import { Md } from '../components/Md';
 import { MermaidBlock } from '../components/MermaidBlock';
 import { DiagramExplorer } from '../components/DiagramExplorer';
@@ -17,13 +19,16 @@ const LV = ['Chưa bắt đầu', 'L1 Recognition', 'L2 Understanding', 'L3 Appl
 export function LessonPage() {
   const { lessonId } = useParams();
   const snap = useProgress(progressSnapshot);
+  const lang = useLang(s => s.lang);
   const visit = useProgress(s => s.visitLesson);
-  const lesson = getLesson(lessonId ?? '');
+  const rawLesson = getLesson(lessonId ?? '');
+  const lesson = rawLesson ? locLesson(rawLesson, lang) : undefined;
 
   useEffect(() => { if (lesson?.hasContent) visit(lesson.id); }, [lesson?.id]); // eslint-disable-line
 
   if (!lesson) return <div className="page"><p>Lesson không tồn tại.</p></div>;
-  const module = getModule(lesson.moduleId);
+  const rawModule = getModule(lesson.moduleId);
+  const module = rawModule ? locModule(rawModule, lang) : undefined;
   const lv = lessonMastery(lesson, snap);
   const prev = module?.lessons.find(l => l.index === lesson.index - 1);
   const nextL = module?.lessons.find(l => l.index === lesson.index + 1 && l.hasContent);
@@ -99,8 +104,9 @@ export function LessonPage() {
               <h2>Thực hành</h2>
               <div className="grid c2">
                 {lesson.labIds.map(id => {
-                  const lab = getLab(id);
-                  if (!lab) return null;
+                  const rawLab = getLab(id);
+                  if (!rawLab) return null;
+                  const lab = locLab(rawLab, lang);
                   const done = snap.labs[id]?.completed;
                   return (
                     <div key={id} className="card">

@@ -532,3 +532,415 @@ def run_agent(task):
     projectConnection: 'Task processor này là phiên bản sơ khai của toàn bộ harness: parse_task→LLM, TOOLS→registry, run_agent→agent loop. Bạn sẽ nâng cấp nó qua từng module.',
   },
 ];
+
+// ── English translations ──────────────────────────────────────
+import { applyEn, type LessonEn } from './i18n';
+
+const EN: Record<string, LessonEn> = {
+  'm1-l1': {
+    titleEn: 'What is a program? Dissecting the 5 components',
+    objectivesEn: [
+      'Explain why software exists: turning intent into a defined sequence of steps',
+      'Name and describe the 5 components: input, logic, state, output, dependencies',
+      'Point out each component in a real agent example',
+    ],
+    sectionEn: [
+      {
+        headingEn: 'WHY — why does this matter?',
+        bodyEn: `Computers don't understand intent. Computers only execute defined sequences of steps.
+
+When you tell an AI "write me an agent", the AI produces **instruction text** (code). From that moment on, every behavior of the system lives inside that text. If the agent misbehaves, the cause is in exactly two places: the instructing code is wrong (a logic bug), or the code is right but something it interacts with is wrong (missing file, lost network, a strange LLM response).
+
+Someone who doesn't understand programs handles this by saying "AI, fix the bug". An engineer asks: **"Which step in the processing chain failed? What did the data look like at that step?"** That is the line between a tool user and an engineer who uses tools.`,
+      },
+      {
+        headingEn: 'WHAT — the 5 components of every program',
+        bodyEn: `From a 10-line script to a million-line system, every program consists of:
+
+- **Input** — data coming in (the user's task, file contents, function arguments)
+- **Logic (Control Flow)** — the processing steps: branching (if/else), looping (while/for), calling functions
+- **State** — what the program is "remembering" in memory (variables, the list of observations)
+- **Output** — the result sent back out
+- **Dependencies** — things outside the program it needs but doesn't control (files, network, the LLM API)
+
+Two important foundational concepts:
+
+**Code is instruction text, not action.** When you "run" a Python program, the interpreter reads the code in order and turns it into action. Like a chef reading a recipe — the recipe itself can't cook.
+
+**A function is a unit of encapsulation.** A named block: takes input (parameters), returns output (return value). When you call \`read_file("notes.txt")\` you don't need to know what happens inside. This is how humans manage complexity: hide details, expose only the interface.`,
+      },
+      {
+        headingEn: 'HOW — the general diagram (click each block)',
+        bodyEn: 'Click each component to see its responsibility, inputs, and outputs. Try the "Main processing flow" button to highlight the path data takes.',
+      },
+      {
+        headingEn: 'Example code — the smallest program with all 5 components',
+        bodyEn: 'Read line by line — each line maps to a component in the diagram above.',
+      },
+      {
+        headingEn: 'Mapping onto the Agent example',
+        tableEn: {
+          headerEn: ['Component', 'In the agent "read notes.txt and summarize"'],
+          rowsEn: [
+            ['Input', "The user's instruction"],
+            ['Logic', 'The agent loop: ask LLM → run tool → repeat'],
+            ['State', 'The original task + the file contents just read (observations)'],
+            ['Output', 'The returned summary'],
+            ['Dependencies', 'The notes.txt file, the LLM API, OS file-read permissions'],
+          ],
+        },
+      },
+      {
+        headingEn: 'Project connection',
+        bodyEn: 'In the Agent Harness you will build, the "Input Handler" receives the task, the "Agent Loop" is the logic, "State/Memory" is the state, and the LLM API + operating system are dependencies. Every dependency is a potential break point — remember this for the debugging lesson.',
+      },
+    ],
+    quizEn: [
+      {
+        promptEn: 'Why do we say "computers don\'t understand intent"?',
+        optionsEn: [
+          'Because computers can only run Python code',
+          'Because computers only execute a defined sequence of steps dictated by code',
+          'Because computers have no artificial intelligence',
+          'Because intent is always vague',
+        ],
+        explanationEn: 'A program is a defined sequence of steps. An LLM can understand intent, but the execution part is still ordinary code.',
+        misconceptionEn: 'An LLM understands intent, but the executing machine still needs explicit instructions — that is why the harness exists.',
+      },
+      {
+        promptEn: 'In the agent "read notes.txt and summarize", which is a DEPENDENCY?',
+        optionsEn: [
+          "The user's instruction",
+          'The agent loop',
+          'The notes.txt file on disk',
+          'The returned summary',
+        ],
+        explanationEn: 'A dependency is something outside the program that it needs but does not control. User input is Input, not a dependency.',
+        misconceptionEn: 'Distinguish Input (data coming in) from Dependency (an external resource needed to run). A file can be both — but here it is a resource the system provides.',
+      },
+      {
+        promptEn: 'A program\'s state still exists after the program exits.',
+        explanationEn: 'State lives in the memory of the running process. To keep it you must write it to a file/database (persistence).',
+        misconceptionEn: 'This is why agents need serialized "memory" — and why this platform stores progress in localStorage.',
+      },
+      {
+        promptEn: 'Arrange a processing lifecycle in the correct order:',
+        optionsEn: [
+          'Return output to the user',
+          'Receive the input task',
+          'Logic processes, reads/writes state',
+          'Call a dependency (read file)',
+        ],
+        explanationEn: 'Input → (use dependency) → process with state → output. The dependency is invoked INSIDE the logic, before the final result exists.',
+      },
+    ],
+    conceptEn: [
+      { definitionEn: 'A defined sequence of steps that transforms input into output.' },
+      { definitionEn: 'Data a program holds in memory while running.' },
+      { definitionEn: 'A resource outside the program that it needs but does not control.' },
+      { definitionEn: 'A named block of logic: takes parameters, returns a result, hides internal details.' },
+    ],
+    projectConnectionEn: 'The harness\'s Input Handler is exactly the "Input" in this model — it receives the task, validates it, and initializes state for the whole run.',
+  },
+
+  'm1-l2': {
+    titleEn: 'Control Flow: branching, loops, and the Agent Loop',
+    objectivesEn: [
+      'Explain if/else and loops as mechanisms that control execution order',
+      'Read a flowchart of the Agent Loop',
+      'Recognize that the LLM only produces decisions — the code loop is what executes',
+    ],
+    sectionEn: [
+      {
+        headingEn: 'WHY',
+        bodyEn: `If a program could only run top-to-bottom in a straight line, it couldn't react to the world: it couldn't handle different inputs, couldn't repeat work, couldn't stop when finished. **Control flow** — branching and looping — is what turns a "list of instructions" into a "system that can decide".
+
+Your agent exists thanks to a loop: ask the LLM → if the LLM wants to call a tool, run the tool → repeat → if the LLM has a final answer, stop.`,
+      },
+      {
+        headingEn: 'WHAT',
+        bodyEn: `- **Branch:** \`if condition: do A else: do B\` — the program picks a path based on current data.
+- **Loop:** \`while condition: repeat\` — re-executes a block until the condition is false.
+- **Loop + branch combined** create a state machine: each iteration, the program is in one state and transitions to another depending on decisions.
+
+The three killers of loops: a wrong exit condition (runs forever), not updating state (useless repetition), and no iteration cap (budget). An agent harness needs all three: a clear stop condition, state written each iteration, and max iterations.`,
+      },
+      {
+        headingEn: 'HOW — the Agent Loop flowchart',
+        bodyEn: 'Follow the arrows: this is exactly the control flow you will code in the milestone.',
+      },
+      {
+        headingEn: 'And here it is as code',
+        bodyEn: 'Compare each line with the flowchart — they correspond 1:1.',
+      },
+      {
+        headingEn: 'Core insight',
+        bodyEn: 'The LLM is a DECISION-MAKING component sitting inside a loop your code controls. It does not run tools itself, does not remember state itself, does not stop itself. All of that is the harness\'s responsibility — the part you will write.',
+      },
+      {
+        headingEn: 'The full loop diagram',
+        bodyEn: 'Click "Tool execution cycle" to see the path of one tool call.',
+      },
+    ],
+    quizEn: [
+      {
+        promptEn: 'In the Agent Loop, who actually opens notes.txt?',
+        optionsEn: ['The LLM', 'The user', 'The Tool Executor in the harness code', 'The file opens itself'],
+        explanationEn: 'The LLM only returns a decision "call read_file". The Executor (your code) performs that action.',
+        misconceptionEn: 'This is the most common misconception: the LLM has no hands. It is the brain; the harness is the body.',
+      },
+      {
+        promptEn: 'If you delete the line state["observations"].append(result), what happens?',
+        optionsEn: [
+          'The program crashes immediately',
+          'The LLM next turn cannot see the tool result → it may call the tool forever or answer without data',
+          'Nothing — the LLM remembers on its own',
+          'The tool cannot run',
+        ],
+        explanationEn: 'The LLM is stateless — it only sees what the harness sends in the prompt. Not recording the observation = instantly forgetting the result.',
+        misconceptionEn: 'Each LLM call is an independent request. State lives in the harness, not in the model.',
+      },
+      {
+        promptEn: 'A `while True` loop with no exit condition and no iteration cap is safe for an agent.',
+        explanationEn: 'You need BOTH a stop condition (final_answer) AND a budget (max iterations) — if the LLM never returns final_answer, the agent runs forever and burns money.',
+      },
+      {
+        promptEn: 'The correct order of one plan→act→observe cycle:',
+        optionsEn: ['Write the observation into state', 'The LLM returns a tool-call decision', 'The executor runs the tool', 'The loop sends a prompt to the LLM'],
+        explanationEn: 'prompt → decision → execute → record observation → (next iteration reads the state).',
+      },
+      {
+        promptEn: 'The LLM always returns "final_answer" on the first call without calling tools, so the file never gets read. Where do you check first?',
+        optionsEn: [
+          'The Tool Executor — maybe it skipped the command',
+          'The prompt sent to the LLM — maybe it lacks the tool list or the instruction to use tools',
+          'The file system — maybe the file is broken',
+          'The output handler — maybe it displays incorrectly',
+        ],
+        explanationEn: 'The symptom is in the LLM\'s decision, before any tool runs → check what determines the LLM\'s input: the prompt.',
+        misconceptionEn: 'Debug along the chain: find the FIRST link where behavior deviates from expectation, not the last.',
+      },
+    ],
+    conceptEn: [
+      { definitionEn: 'The mechanism deciding execution order: sequential, branching, looping.' },
+      { definitionEn: 'The plan→act→observe loop that runs until a final answer or the budget runs out.' },
+      { definitionEn: 'The result a tool returns, recorded into state for the LLM to read next iteration.' },
+      { definitionEn: 'Each LLM call is independent; memory lives in the harness\'s state.' },
+    ],
+    projectConnectionEn: 'The Agent Loop is the heart of the harness — you will implement this exact while+if structure in Module 5, with budget, error handling, and verification.',
+  },
+
+  'm1-l3': {
+    titleEn: 'Functions & State: packaging logic and the program\'s memory',
+    objectivesEn: [
+      'Explain a function as an input→output contract that hides details',
+      'Distinguish local state (inside a function) from system state',
+      'Predict the output of code with loops and dicts',
+    ],
+    sectionEn: [
+      {
+        headingEn: 'WHY',
+        bodyEn: `Without functions, a program is a 10,000-line scroll with no table of contents. Functions let you: **name a behavior** (read_file instead of 15 lines of open-read-close), **reuse** (call it in 50 places, write it once), **test in isolation** (test word_count without the whole agent), and **divide responsibility** (whoever writes the executor doesn't need to know how the LLM works).
+
+In the harness: every tool is a function. The Tool Registry is literally a dict mapping \`tool name → function\`.`,
+      },
+      {
+        headingEn: 'WHAT — the function contract',
+        bodyEn: `A good function answers 4 questions: what does it take (params), what does it return (return value), what does it do inside (implementation), what can go wrong (edge cases).
+
+- **Parameter**: the declared input — \`def word_count(path)\` takes \`path\`.
+- **Return value**: the single output a function leaves behind. Without a return, Python gives back \`None\`.
+- **Local state**: variables inside a function die when it ends — not system state.
+- **Side effect**: what a function does BESIDES returning (writing files, printing logs, mutating global state). Side effects are the hardest bugs to find — good functions limit and document them.`,
+      },
+      {
+        headingEn: 'HOW — a real tool function',
+        bodyEn: 'Notice: the function returns a structured dict {"ok": ...} instead of raising an exception outward — because the executor must turn errors into observations for the LLM. This is a design decision you will meet again in the Exception Handling lesson.',
+      },
+      { headingEn: 'System state vs local state' },
+      {
+        headingEn: 'Project connection',
+        bodyEn: 'The Tool Registry in the harness = a dict {name: function}. When the LLM returns {"tool": "word_count", "args": {...}}, the executor looks up the registry and calls the right function. This is the pattern you will code in the milestone.',
+      },
+    ],
+    quizEn: [
+      {
+        promptEn: 'Why does word_count return {"ok": False, "error": ...} instead of letting the exception blow up?',
+        optionsEn: [
+          'Because Python forbids raising inside tools',
+          'Because the executor must turn the error into an observation handed back to the LLM',
+          'Because dicts are faster than exceptions',
+          'No reason — personal preference',
+        ],
+        explanationEn: 'Errors must become DATA (observations) so the LLM knows and can try another way — this is agent error recovery.',
+      },
+      {
+        promptEn: 'A variable created inside a function survives after the function returns.',
+        explanationEn: 'Local variables die when the function ends. To remember, you must return the value or write it to outer state.',
+      },
+      {
+        promptEn: 'What structure most naturally implements a Tool Registry in the harness?',
+        optionsEn: ['A list of tool names', 'A dict mapping name → function', 'One giant class holding all logic', 'A text file'],
+        explanationEn: 'A registry needs function lookup by name → a {name: fn} dict is the essence.',
+      },
+      {
+        promptEn: 'What is a side effect?',
+        optionsEn: [
+          'An error occurring inside a function',
+          'An action a function causes beyond its return value: writing files, logging, mutating outer state',
+          'The second parameter of a function',
+          'A secondary return value',
+        ],
+        explanationEn: 'Side effects make function behavior hard to predict and test — in the harness, every tool side effect should go through a controlled executor.',
+      },
+    ],
+    conceptEn: [
+      { definitionEn: 'The input→output contract of a function.' },
+      { definitionEn: 'An action a function takes beyond its return value — the hardest bugs to find.' },
+      { definitionEn: 'A dict mapping tool name → function, letting the executor dispatch dynamically.' },
+    ],
+    projectConnectionEn: 'The harness\'s Tool Registry is a dict {name: function} — you will build it using the very function concepts from this lesson.',
+  },
+
+  'm1-l4': {
+    titleEn: 'Data Flow & break points: reading a system like an engineer',
+    objectivesEn: [
+      'Trace data changing shape across each link of the system',
+      'List the possible break points in an agent pipeline',
+      'Apply the debug process: locate → observe → hypothesize → verify',
+    ],
+    sectionEn: [
+      {
+        headingEn: 'WHY',
+        bodyEn: `When an agent returns a wrong result, the engineer's first question isn't "where's the bug?" but **"at which link did the data first deviate from expectation?"** — because every error starts at ONE point and propagates along the data flow.
+
+Without understanding data flow, you'll fix the last link (output) when the bug is at the first link (prompt). That's why Vibe Coding fixes bugs by "change the code and pray".`,
+      },
+      {
+        headingEn: 'HOW — the lifecycle of a request',
+        bodyEn: 'Click each node: notice the SHAPE of the data changing at each link — string → structured object → string → answer.',
+      },
+      {
+        headingEn: 'Break-point map',
+        tableEn: {
+          headerEn: ['Location', 'Symptom', 'First hypothesis'],
+          rowsEn: [
+            ['LLM picks no tool', 'Agent says "I cannot read the file"', 'Prompt missing the tool list, or the LLM misunderstood the task'],
+            ['Tool executor', 'File-not-found error', 'Wrong path, file missing, insufficient permissions'],
+            ['Observation → LLM', 'Summary mismatches content', 'Observation truncated, or the LLM ignored the data'],
+            ['Loop', 'Runs forever', 'Missing max iterations or a wrong exit condition'],
+          ],
+        },
+      },
+      {
+        headingEn: 'The engineer\'s debug process',
+        bodyEn: `1. **Locate** — find the first link whose behavior deviates (read logs/traces).
+2. **Observe** — look at the actual data there, don't guess.
+3. **Hypothesize** — "if X is broken, I should see Y here".
+4. **Verify** — run a minimal diagnostic action to confirm or rule out.
+
+You'll practice this process in this lesson's Debugging Simulator — where the score evaluates your diagnostic **process**, not just the answer.`,
+      },
+      {
+        headingEn: 'Classic mistake',
+        bodyEn: 'Jumping straight into fixing code before identifying the broken link. 80% of debugging time is locating; 20% is fixing. Beginners invert this ratio.',
+      },
+    ],
+    quizEn: [
+      {
+        promptEn: 'The agent returns a summary of a COMPLETELY DIFFERENT file. Where do you check first?',
+        optionsEn: [
+          'The final answer — see where the format is wrong',
+          'The tool-call args in the log — see which file the executor actually read',
+          "The user's prompt — maybe they typo'd",
+          'Restart the agent and hope',
+        ],
+        explanationEn: 'The most likely broken links are the tool_call args (LLM generated wrong) or the executor (read the wrong file). The log shows actual data at those links.',
+      },
+      {
+        promptEn: 'Why is the logger/tracer the indispensable "black box" of the harness?',
+        optionsEn: [
+          'Because it makes output prettier',
+          'Because it lets you observe data at each link — the prerequisite for the "observe" step in the debug process',
+          'Because customers require it',
+          'Because it speeds up the program',
+        ],
+        explanationEn: 'Without a trace, every hypothesis is a guess. Logging turns an opaque system into an observable one.',
+      },
+      {
+        promptEn: 'The correct order of the debug process:',
+        optionsEn: ['Verify with a diagnostic action', 'Locate the first deviating link', 'Form a hypothesis', 'Observe the actual data'],
+        explanationEn: 'Locate → observe → hypothesize → verify. Skipping observation = baseless hypotheses.',
+      },
+      {
+        promptEn: 'If LLM call #2 receives a truncated observation, the fault belongs to LLM call #2.',
+        explanationEn: 'The fault belongs to the link that PRODUCED the bad data (the observation-truncation mechanism before sending) — not where the symptom appears.',
+      },
+    ],
+    conceptEn: [
+      { definitionEn: 'The path data takes through components, changing shape at each link.' },
+      { termEn: 'Break point', definitionEn: 'The first link where data deviates from expectation — the origin of a propagating error.' },
+      { definitionEn: 'The ability to see inside a system\'s state via logs/traces.' },
+    ],
+    projectConnectionEn: 'The Logger/Tracer in the harness exists because of this lesson: it records the prompt, decision, tool_call, and observation at every loop — the black box for every future debugging session.',
+  },
+
+  'm1-l5': {
+    titleEn: 'Milestone: build a Task Processor — a fake agent with no LLM',
+    objectivesEn: [
+      'Implement a plan→act→observe loop yourself using fixed rules instead of an LLM',
+      'Build a tool registry as a dict {name: function}',
+      'Print a standard [INPUT]/[PLAN]/[ACT]/[OBSERVE]/[OUTPUT] trace',
+    ],
+    sectionEn: [
+      {
+        headingEn: 'WHY — why build an agent WITHOUT an LLM?',
+        bodyEn: `To prove this module's thesis: **the harness and the brain are two separate things.** We replace the LLM with if/else (rule-based) — if the code still runs plan→act→observe correctly, you've understood that the harness is an ordinary program, and the LLM is just a replaceable dependency.
+
+Later, when you plug in a real LLM (Module 4), you only swap the \`parse_task\` function — the loop, registry, executor, and trace stay unchanged.`,
+      },
+      { headingEn: 'Task Processor architecture' },
+      { headingEn: 'Suggested skeleton — you fill in the rest' },
+      {
+        headingEn: 'Milestone acceptance criteria',
+        tableEn: {
+          headerEn: ['Criterion', 'How to verify'],
+          rowsEn: [
+            ['Picks the right tool for ≥2 task types', 'Run "count words in notes.txt" and "read notes.txt"'],
+            ['Full 5-step trace', 'Compare with the sample format in the lab'],
+            ['Unknown task doesn\'t crash', 'Run "cook a good meal" → reports it doesn\'t understand, exits gracefully'],
+            ['Can explain the data flow', 'Retell it yourself: which functions data passes through, how it changes shape'],
+          ],
+        },
+      },
+      {
+        headingEn: 'Module 1 finish line',
+        bodyEn: 'Completing the python lab below (running real Python in the browser via WebAssembly) = you reach Level 3 (Application) for Module 1 and unlock Module 2.',
+      },
+    ],
+    quizEn: [
+      {
+        promptEn: 'Why does replacing the LLM with if/else still prove the agent architecture?',
+        optionsEn: [
+          'Because if/else is faster than an LLM',
+          'Because the harness (loop + tools + state) is independent of the decision-making component — the LLM is just a replaceable dependency',
+          'Because there\'s no API key',
+          'Because if/else is more accurate',
+        ],
+        explanationEn: 'This is Module 1\'s conclusion: architecture ≠ model. Swap the brain, keep the body.',
+      },
+      {
+        promptEn: 'Which harness component does parse_task() play the role of?',
+        optionsEn: ['Tool Executor', 'The LLM (decision-making component)', 'Logger', 'Input handler'],
+        explanationEn: 'It takes a task → returns a decision about which tool to call. Exactly the role of LLM call #1.',
+      },
+    ],
+    conceptEn: [
+      { definitionEn: 'The execution lifecycle is controlled by code; the decision component (LLM or rules) is replaceable.' },
+      { definitionEn: 'A sequential record of events in a run — the foundation of observability.' },
+    ],
+    projectConnectionEn: 'This task processor is the embryonic version of the whole harness: parse_task→LLM, TOOLS→registry, run_agent→agent loop. You will upgrade it module by module.',
+  },
+};
+
+applyEn(m1Lessons, EN);

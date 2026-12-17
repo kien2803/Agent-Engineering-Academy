@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import { labs } from '../engine/labs';
 import { isLabUnlocked } from '../engine/progress';
 import { useProgress, progressSnapshot } from '../store/useProgress';
+import { useLang } from '../store/useLang';
+import { locLab } from '../engine/i18n';
 import { Icon, type IconName } from '../components/Icon';
 import { curriculum } from '../engine/curriculum';
 
@@ -15,7 +17,8 @@ const KIND_ICON: Record<string, IconName> = {
 
 export function LabPage() {
   const snap = useProgress(progressSnapshot);
-  const all = Object.values(labs);
+  const lang = useLang(s => s.lang);
+  const all = Object.values(labs).map(l => locLab(l, lang));
   const [mod, setMod] = useState<string>('all');
   const [kind, setKind] = useState<string>('all');
 

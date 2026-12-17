@@ -1,8 +1,10 @@
 import { useEffect } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useProgress, progressSnapshot } from '../store/useProgress';
+import { useLang } from '../store/useLang';
 import { curriculum } from '../engine/curriculum';
 import { isModuleUnlocked, moduleCompletion } from '../engine/progress';
+import { T } from '../engine/i18n';
 import { Icon, type IconName } from './Icon';
 
 const NAV: { to: string; label: string; icon: IconName; end?: boolean }[] = [
@@ -17,6 +19,8 @@ const NAV: { to: string; label: string; icon: IconName; end?: boolean }[] = [
 export function Shell() {
   const theme = useProgress(s => s.theme);
   const toggleTheme = useProgress(s => s.toggleTheme);
+  const lang = useLang(s => s.lang);
+  const setLang = useLang(s => s.setLang);
   const snap = useProgress(progressSnapshot);
   const loc = useLocation();
 
@@ -54,13 +58,17 @@ export function Shell() {
                 <Icon name={unlocked ? (done === 1 ? 'check' : 'module') : 'lock'} size={14} />
               </span>
               <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {m.index}. {m.title.split(' ').slice(0, 3).join(' ')}
+                {m.index}. {T(lang, m.title, m.titleEn).split(' ').slice(0, 3).join(' ')}
               </span>
               {unlocked && done > 0 && <span className="nav-mod-progress">{Math.round(done * 100)}%</span>}
             </NavLink>
           );
         })}
         <div className="sidebar-footer">
+          <div className="row" style={{ marginBottom: 6 }}>
+            <button className={lang === 'vi' ? 'primary small' : 'ghost small'} onClick={() => setLang('vi')}>VI</button>
+            <button className={lang === 'en' ? 'primary small' : 'ghost small'} onClick={() => setLang('en')}>EN</button>
+          </div>
           <button className="ghost small" onClick={toggleTheme}>
             {theme === 'dark' ? 'Light theme' : 'Dark theme'}
           </button>

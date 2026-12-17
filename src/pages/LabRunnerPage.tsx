@@ -3,6 +3,8 @@ import { Link, useParams } from 'react-router-dom';
 import { getLab } from '../engine/labs';
 import { isLabUnlocked } from '../engine/progress';
 import { useProgress, progressSnapshot } from '../store/useProgress';
+import { useLang } from '../store/useLang';
+import { locLab } from '../engine/i18n';
 import { SimRunner } from '../components/SimRunner';
 import { DebugSim } from '../components/DebugSim';
 import { PythonLab } from '../components/PythonLab';
@@ -43,8 +45,10 @@ function PredictLab({ labId, ex, canRecord = true }: { labId: string; ex: Predic
 export function LabRunnerPage() {
   const { labId } = useParams();
   const snap = useProgress(progressSnapshot);
-  const lab = getLab(labId ?? '');
-  if (!lab) return <div className="page"><p>Lab không tồn tại.</p></div>;
+  const lang = useLang(s => s.lang);
+  const rawLab = getLab(labId ?? '');
+  if (!rawLab) return <div className="page"><p>Lab không tồn tại.</p></div>;
+  const lab = locLab(rawLab, lang);
   const unlocked = isLabUnlocked(lab.id, snap);
 
   return (
