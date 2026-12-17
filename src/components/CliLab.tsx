@@ -63,10 +63,11 @@ export function CliLab({ labId, cliKey, exercise, canRecord }: {
     setInput('');
     setHistIdx(-1);
     if (!cmd.trim()) return;
+    const before = prompt(); // echo the prompt as it was, not post-command cwd
     const res = sh.exec(cmd);
     setLines(ls => {
       if (res.clear) return [{ kind: 'sys', text: '(screen cleared)' }];
-      const out: Line[] = [{ kind: 'cmd', text: `${prompt()} ${cmd}` }];
+      const out: Line[] = [{ kind: 'cmd', text: `${before} ${cmd}` }];
       if (res.stdout) out.push({ kind: 'out', text: res.stdout });
       if (res.stderr) out.push({ kind: 'err', text: res.stderr });
       return [...ls, ...out];
@@ -172,7 +173,7 @@ export function CliLab({ labId, cliKey, exercise, canRecord }: {
 
         {/* CENTER: terminal */}
         <div className="cli-term-wrap">
-          <div className="term" onClick={() => inputRef.current?.focus()}>
+          <div className="term-shell" onClick={() => inputRef.current?.focus()}>
             <div className="term-bar">
               <span className="term-dot" /><span className="term-dot" /><span className="term-dot" />
               <span className="term-title">vsh — {displayPath(sh.cwd)}</span>

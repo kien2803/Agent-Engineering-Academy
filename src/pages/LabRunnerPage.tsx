@@ -60,7 +60,7 @@ export function LabRunnerPage() {
       {lab.kind === 'debug' && lab.debug && <DebugSim labId={lab.id} scenario={lab.debug} />}
       {lab.kind === 'predict' && lab.predict && <PredictLab labId={lab.id} ex={lab.predict} />}
       {lab.kind === 'python' && lab.python && <PythonLab labId={lab.id} exercise={lab.python} />}
-      {lab.kind === 'cli' && lab.cli && <CliLab labId={lab.id} cliKey={lab.id} exercise={lab.cli} canRecord={unlocked} />}
+      {lab.kind === 'cli' && lab.cli && <CliLab key={lab.id} labId={lab.id} cliKey={lab.id} exercise={lab.cli} canRecord={unlocked} />}
     </div>
   );
 }
