@@ -19,18 +19,37 @@ export function CliLab({ labId, cliKey, exercise, canRecord }: {
   canRecord: boolean;              // lab unlocked → completion may be recorded
 }) {
   const completeLab = useProgress(s => s.completeLab);
+  const saveSession = useProgress(s => s.saveCliSession);
+  const clearSession = useProgress(s => s.clearCliSession);
   const sh = useMemo(() => new VirtualShell({ ...exercise.setup, scripts: cliScripts[cliKey] }), [cliKey, exercise]);
-  const [lines, setLines] = useState<Line[]>([
-    { kind: 'sys', text: 'Agent Engineering Academy — VIRTUAL CLI (mô phỏng; không có shell thật, không có container thật, không có request mạng thật)' },
-    { kind: 'sys', text: "Gõ 'help' để xem các lệnh được hỗ trợ. 'reset' không tồn tại như lệnh — dùng nút Reset." },
-  ]);
+  const [lines, setLines] = useState<Line[]>(() => {
+    const boot: Line[] = [
+      { kind: 'sys', text: 'Agent Engineering Academy — VIRTUAL CLI (mô phỏng; không có shell thật, không có container thật, không có request mạng thật)' },
+      { kind: 'sys', text: "Gõ 'help' để xem các lệnh được hỗ trợ. 'reset' không tồn tại như lệnh — dùng nút Reset." },
+    ];
+    // restore an autosaved session: replay commands through the deterministic
+    // engine — rebuilds VFS/cwd/env/process/docker state AND the display lines
+    const saved = useProgress.getState().cliSessions[labId];
+    if (saved?.cmds.length) {
+      for (const cmd of saved.cmds) {
+        const before = `${USER}@${HOST}:${displayPath(sh.cwd)}$`;
+        const res = sh.exec(cmd);
+        if (res.clear) { boot.length = 0; boot.push({ kind: 'sys', text: '(screen cleared)' }); continue; }
+        boot.push({ kind: 'cmd', text: `${before} ${cmd}` });
+        if (res.stdout) boot.push({ kind: 'out', text: res.stdout });
+        if (res.stderr) boot.push({ kind: 'err', text: res.stderr });
+      }
+      boot.push({ kind: 'sys', text: `— Phiên làm việc trước đã được khôi phục (${saved.cmds.length} lệnh). Nhấn Reset để làm lại từ đầu.` });
+    }
+    return boot;
+  });
   const [input, setInput] = useState('');
   const [histIdx, setHistIdx] = useState(-1);
   const [draft, setDraft] = useState('');
   const [evals, setEvals] = useState<EvalResult[]>([]);
   const [done, setDone] = useState(false);
-  const [hintIdx, setHintIdx] = useState(0);
-  const [mode, setMode] = useState<CliMode>(exercise.modes[0]);
+  const [hintIdx, setHintIdx] = useState(() => useProgress.getState().cliSessions[labId]?.hintIdx ?? 0);
+  const [mode, setMode] = useState<CliMode>(() => (useProgress.getState().cliSessions[labId]?.mode as CliMode) ?? exercise.modes[0]);
   const [, bump] = useState(0);
   const screenRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -58,6 +77,12 @@ export function CliLab({ labId, cliKey, exercise, canRecord }: {
 
   const prompt = () => `${USER}@${HOST}:${displayPath(sh.cwd)}$`;
 
+  // autosave: the command history IS the session — replaying it rebuilds state
+  const persist = (h: number, m: CliMode) =>
+    saveSession(labId, { cmds: [...sh.history], hintIdx: h, mode: m });
+
+  useEffect(() => { persist(hintIdx, mode); }, [hintIdx, mode]); // eslint-disable-line
+
   function submit() {
     const cmd = input;
     setInput('');
@@ -73,12 +98,14 @@ export function CliLab({ labId, cliKey, exercise, canRecord }: {
       return [...ls, ...out];
     });
     refresh();
+    persist(hintIdx, mode);
   }
 
   function reset() {
     sh.reset();
     recordedRef.current = false;
     setDone(false);
+    clearSession(labId);
     setLines([{ kind: 'sys', text: 'Môi trường đã reset về trạng thái ban đầu của bài tập.' }]);
     refresh();
     inputRef.current?.focus();

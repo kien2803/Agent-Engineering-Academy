@@ -19,7 +19,8 @@ const PYODIDE_URL = 'https://cdn.jsdelivr.net/pyodide/v0.26.4/full/';
 
 export function PythonLab({ labId, exercise, canRecord = true }: { labId: string; exercise: PythonExercise; canRecord?: boolean }) {
   const completeLab = useProgress(s => s.completeLab);
-  const [code, setCode] = useState(exercise.starterCode);
+  const savePyDraft = useProgress(s => s.savePyDraft);
+  const [code, setCode] = useState(() => useProgress.getState().pyDrafts[labId]?.code ?? exercise.starterCode);
   const [out, setOut] = useState('');
   const [status, setStatus] = useState<'idle' | 'loading' | 'running' | 'pass' | 'fail' | 'unavailable'>('idle');
   const [hintLevel, setHintLevel] = useState(0);
@@ -83,13 +84,16 @@ export function PythonLab({ labId, exercise, canRecord = true }: { labId: string
       <div className="grid" style={{ gridTemplateColumns: '1fr 1fr', alignItems: 'start', marginTop: 12 }}>
         <div>
           <div className="lbl" style={{ marginBottom: 4 }}>Code</div>
-          <textarea rows={20} value={code} onChange={e => setCode(e.target.value)} spellCheck={false} />
+          <textarea rows={20} value={code} onChange={e => { setCode(e.target.value); savePyDraft(labId, e.target.value); }} spellCheck={false} />
           <div className="row" style={{ marginTop: 8 }}>
             <button className="primary" disabled={status === 'loading' || status === 'running'} onClick={run}>
               {status === 'loading' ? 'Đang tải Python runtime…' : status === 'running' ? 'Đang chạy…' : 'Run + Test'}
             </button>
-            <button className="ghost" onClick={() => setCode(exercise.starterCode)}><Icon name="reset" size={12} /> Reset code</button>
+            <button className="ghost" onClick={() => { setCode(exercise.starterCode); savePyDraft(labId, exercise.starterCode); }}><Icon name="reset" size={12} /> Reset code</button>
           </div>
+          {useProgress.getState().pyDrafts[labId] && code !== exercise.starterCode && (
+            <div className="dim small" style={{ marginTop: 6 }}>Draft đã lưu tự động — quay lại bất cứ lúc nào.</div>
+          )}
         </div>
         <div>
           <div className="lbl" style={{ marginBottom: 4 }}>Output</div>

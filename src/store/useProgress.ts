@@ -16,6 +16,9 @@ interface ProgressStore {
   activity: Activity[];
   theme: 'dark' | 'light';
   lastLessonId?: string;
+  // in-progress work, autosaved so leaving a lab mid-way doesn't lose it
+  cliSessions: Record<string, { cmds: string[]; hintIdx: number; mode: string; at: number }>;
+  pyDrafts: Record<string, { code: string; at: number }>;
 
   // actions
   visitLesson: (id: string) => void;
@@ -26,6 +29,9 @@ interface ProgressStore {
   ) => void;
   completeLab: (id: string, score: number) => void;
   addNote: (text: string, lessonId?: string) => void;
+  saveCliSession: (labId: string, sess: { cmds: string[]; hintIdx: number; mode: string }) => void;
+  clearCliSession: (labId: string) => void;
+  savePyDraft: (labId: string, code: string) => void;
   toggleTheme: () => void;
   resetAll: () => void;
 }
@@ -43,6 +49,8 @@ export const useProgress = create<ProgressStore>()(
       activity: [],
       theme: 'dark',
       lastLessonId: undefined,
+      cliSessions: {},
+      pyDrafts: {},
 
       visitLesson: (id) =>
         set(s => ({
@@ -82,8 +90,17 @@ export const useProgress = create<ProgressStore>()(
           activity: [{ type: 'note' as const, label: 'Thêm ghi chú', at: Date.now() }, ...s.activity].slice(0, MAX_ACTIVITY),
         })),
 
+      saveCliSession: (labId, sess) =>
+        set(s => ({ cliSessions: { ...s.cliSessions, [labId]: { ...sess, at: Date.now() } } })),
+
+      clearCliSession: (labId) =>
+        set(s => { const c = { ...s.cliSessions }; delete c[labId]; return { cliSessions: c }; }),
+
+      savePyDraft: (labId, code) =>
+        set(s => ({ pyDrafts: { ...s.pyDrafts, [labId]: { code, at: Date.now() } } })),
+
       toggleTheme: () => set(s => ({ theme: s.theme === 'dark' ? 'light' : 'dark' })),
-      resetAll: () => set({ lessons: {}, labs: {}, quizAnswers: {}, mistakes: [], notes: [], activity: [], lastLessonId: undefined }),
+      resetAll: () => set({ lessons: {}, labs: {}, quizAnswers: {}, mistakes: [], notes: [], activity: [], lastLessonId: undefined, cliSessions: {}, pyDrafts: {} }),
     }),
     { name: 'aea-progress-v1' },
   ),

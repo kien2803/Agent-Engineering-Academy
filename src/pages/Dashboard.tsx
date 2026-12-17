@@ -13,6 +13,9 @@ export function Dashboard() {
   const activity = useProgress(s => s.activity);
   const next = nextRecommendedLesson(snap);
   const nextL = next ? locLesson(next, lang) : undefined;
+  const lastId = useProgress(s => s.lastLessonId);
+  const last = lastId ? allLessons().find(l => l.id === lastId) : undefined;
+  const lastL = last ? locLesson(last, lang) : undefined;
   const weak = weakAreas(snap);
   const lessons = allLessons().filter(l => l.hasContent).map(l => locLesson(l, lang));
   const mastered = lessons.filter(l => lessonMastery(l, snap) >= 3).length;
@@ -38,6 +41,20 @@ export function Dashboard() {
 
       <div className="grid c2" style={{ marginTop: 16, alignItems: 'start' }}>
         <div className="stack">
+          {lastL && lastL.id !== nextL?.id && (
+            <>
+              <h2>Tiếp tục học</h2>
+              <div className="card">
+                <span className="pill accent">ĐANG HỌC DỞ</span>
+                <h3 style={{ marginTop: 8 }}>{lastL.title}</h3>
+                <div className="row" style={{ marginTop: 10 }}>
+                  <Link to={`/lesson/${lastL.id}`}><button className="primary">Quay lại bài</button></Link>
+                  <span className="dim small">~{lastL.minutes} phút</span>
+                </div>
+              </div>
+            </>
+          )}
+
           <h2>Bước tiếp theo</h2>
           {nextL ? (
             <div className="card">
