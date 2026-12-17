@@ -6,6 +6,7 @@ import { useProgress, progressSnapshot } from '../store/useProgress';
 import { SimRunner } from '../components/SimRunner';
 import { DebugSim } from '../components/DebugSim';
 import { PythonLab } from '../components/PythonLab';
+import { CliLab } from '../components/CliLab';
 import type { PredictExercise } from '../engine/types';
 import { Icon } from '../components/Icon';
 
@@ -59,6 +60,7 @@ export function LabRunnerPage() {
       {lab.kind === 'debug' && lab.debug && <DebugSim labId={lab.id} scenario={lab.debug} />}
       {lab.kind === 'predict' && lab.predict && <PredictLab labId={lab.id} ex={lab.predict} />}
       {lab.kind === 'python' && lab.python && <PythonLab labId={lab.id} exercise={lab.python} />}
+      {lab.kind === 'cli' && lab.cli && <CliLab labId={lab.id} cliKey={lab.id} exercise={lab.cli} canRecord={unlocked} />}
     </div>
   );
 }

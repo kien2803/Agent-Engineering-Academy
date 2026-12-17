@@ -102,7 +102,7 @@ export interface DiagramSpec {
 }
 
 // ---------- labs ----------
-export type LabKind = 'simulation' | 'debug' | 'predict' | 'python';
+export type LabKind = 'simulation' | 'debug' | 'predict' | 'python' | 'cli';
 
 export interface SimStep {
   id: string;
@@ -170,6 +170,78 @@ export interface PythonExercise {
   explanation: string;
 }
 
+// ---------- CLI lab (virtual terminal) ----------
+export type CliMode = 'guided' | 'challenge' | 'exploration';
+
+export interface CliTask {
+  id: string;
+  text: string;
+}
+
+// A single evaluation criterion checked against REAL simulated state.
+export type CliCheck =
+  | { type: 'dirExists'; path: string }
+  | { type: 'fileExists'; path: string }
+  | { type: 'notExists'; path: string }
+  | { type: 'fileContains'; path: string; text: string }
+  | { type: 'fileMatches'; path: string; pattern: string }   // regex on file content
+  | { type: 'fileEquals'; path: string; content: string }    // trimmed compare
+  | { type: 'cwdIs'; path: string }
+  | { type: 'envEquals'; name: string; value: string }
+  | { type: 'modeIs'; path: string; mode: string }           // octal string e.g. '755'
+  | { type: 'processAbsent'; name: string }
+  | { type: 'processRunning'; name: string }
+  | { type: 'dockerImageExists'; name: string }
+  | { type: 'dockerContainerRunning'; name: string }
+  | { type: 'dockerContainerAbsent'; name: string };
+
+export interface CliCriterion {
+  id: string;
+  desc: string;               // Vietnamese description shown in checklist
+  check: CliCheck;
+}
+
+export interface CliMockEndpoint {
+  status: number;
+  body: string;
+}
+
+export interface SimProcessDef {
+  pid: number;
+  user: string;
+  command: string;
+  cpu: number;               // % shown in ps
+  mem: number;
+}
+
+export interface CliExercise {
+  /** modes this exercise supports; first is default */
+  modes: CliMode[];
+  /** markdown-lite task description (Guided) */
+  description: string;
+  /** single-paragraph goal shown in Challenge mode */
+  challenge: string;
+  /** ordered human tasks (checklist narrative, separate from auto-eval) */
+  tasks: CliTask[];
+  /** virtual environment setup */
+  setup: {
+    cwd?: string;                                   // absolute, default /home/learner
+    files?: Record<string, string>;                 // abs path -> content
+    dirs?: string[];                                // abs paths to create empty
+    modes?: Record<string, number>;                 // abs path -> octal mode
+    env?: Record<string, string>;
+    processes?: SimProcessDef[];
+    dockerImages?: { name: string; size: string }[];
+    endpoints?: Record<string, CliMockEndpoint>;    // url -> canned response
+  };
+  /** auto-evaluation against simulated state */
+  criteria: CliCriterion[];
+  /** progressive hints — revealed one at a time */
+  hints: string[];
+  /** explanation shown when all criteria pass */
+  completionNote: string;
+}
+
 export interface Lab {
   id: string;
   moduleId: string;
@@ -180,6 +252,7 @@ export interface Lab {
   debug?: DebugScenario;
   predict?: PredictExercise;
   python?: PythonExercise;
+  cli?: CliExercise;
 }
 
 // ---------- project ----------

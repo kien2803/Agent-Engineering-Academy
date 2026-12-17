@@ -1,4 +1,5 @@
 import type { Lab } from './types';
+import { cliExercises } from './cli-labs';
 
 export const labs: Record<string, Lab> = {
   // ---------- M1 ----------
@@ -220,6 +221,566 @@ print("ALL_TESTS_PASSED")`,
       ],
       explanation: 'Bạn vừa xây: rule-based planner (parse_task), tool registry (dict TOOLS), executor (gọi hàm qua registry), loop có guard clause (task lạ → thoát êm), và trace log. Module 5 sẽ thay parse_task bằng LLM call — mọi thứ khác giữ nguyên.',
     },
+  },
+
+  // ---------- M2: Python fundamentals labs ----------
+  'lab-py-state-dict': {
+    id: 'lab-py-state-dict', moduleId: 'm2', kind: 'python',
+    title: 'Thao tác Agent State bằng dict & list',
+    brief: 'Làm việc trực tiếp trên state dict + observations list — đúng cấu trúc harness sẽ dùng. Python thật qua Pyodide.',
+    python: {
+      prompt: `Hoàn thiện các function thao tác agent state:
+
+1. init_state(task) → {"task": task, "iterations": 0, "observations": [], "status": "RUNNING"}
+
+2. add_observation(state, obs) — append obs vào state["observations"], tăng iterations lên 1, return state
+
+3. summarize(state) → chuỗi "task | i=<n> | obs=<m> | <status>"
+
+4. snapshot(state) → trả BẢN SAO ĐỘC LẬP (deep copy) — sửa bản sao không đổi gốc`,
+      starterCode: `import copy
+
+def init_state(task):
+    pass  # TODO
+
+def add_observation(state, obs):
+    pass  # TODO: append + tăng iterations
+
+def summarize(state):
+    pass  # TODO: "task | i=<n> | obs=<m> | <status>"
+
+def snapshot(state):
+    pass  # TODO: deep copy`,
+      expectedStdout: '',
+      tests: `s = init_state("đọc file")
+assert s == {"task": "đọc file", "iterations": 0, "observations": [], "status": "RUNNING"}
+s = add_observation(s, {"ok": True})
+s = add_observation(s, {"ok": False, "error": "timeout"})
+assert s["iterations"] == 2 and len(s["observations"]) == 2
+assert summarize(s) == "đọc file | i=2 | obs=2 | RUNNING"
+snap = snapshot(s)
+snap["observations"].append("hack")
+assert len(s["observations"]) == 2, "snapshot phải độc lập với gốc"
+print("ALL_TESTS_PASSED")`,
+      hints: [
+        'init_state chỉ là return một dict literal với 4 key.',
+        'add_observation: state["observations"].append(obs) rồi state["iterations"] += 1.',
+        'summarize dùng f-string: f"{s["task"]} | i={s["iterations"]} | ..."',
+        'snapshot cần copy.deepcopy(state) — .copy() nông không đủ vì observations là list lồng.',
+      ],
+      explanation: 'Đây chính là state dict + observations list của harness: init → append mỗi iteration → snapshot để lưu. Deep copy quan trọng khi bạn muốn "undo" hoặc giữ lịch sử.',
+    },
+  },
+
+  'lab-py-agent-loop': {
+    id: 'lab-py-agent-loop', moduleId: 'm2', kind: 'python',
+    title: 'Agent loop có budget & guard',
+    brief: 'Implement vòng lặp while có max_iterations + guard clause — cấu trúc thật của loop.py trong harness.',
+    python: {
+      prompt: `Implement run_agent(task) — agent loop an toàn:
+
+- Lặp tối đa MAX_ITERATIONS vòng (biến toàn cục có sẵn)
+- Mỗi vòng gọi ask_llm(state) (đã viết sẵn — trả decision dict)
+- decision["type"] == "final_answer" → return decision["text"]
+- decision["type"] == "tool_call" → executor.run(decision) (có sẵn), append kết quả vào state["observations"]
+- decision type khác → append {"error": "invalid"} vào observations, continue
+- Hết budget → return "Hết ngân sách lặp."`,
+      starterCode: `MAX_ITERATIONS = 5
+
+# LLM giả: vòng 1-2 trả tool_call, vòng 3 trả final_answer
+_calls = {"n": 0}
+def ask_llm(state):
+    _calls["n"] += 1
+    if _calls["n"] < 3:
+        return {"type": "tool_call", "tool": "ping", "args": {}}
+    return {"type": "final_answer", "text": "Xong sau %d vòng." % _calls["n"]}
+
+class _Exec:
+    def run(self, d): return {"ok": True, "tool": d["tool"]}
+executor = _Exec()
+
+def run_agent(task):
+    state = {"task": task, "observations": [], "i": 0}
+    # TODO: while có budget + guard + final_answer branch
+    pass
+
+# ---- test driver: đừng sửa phần dưới ----
+print(run_agent("đếm file"))`,
+      expectedStdout: 'Xong sau 3 vòng.',
+      tests: `out = run_agent("test")
+assert out == "Xong sau 3 vòng.", f"got: {out}"
+# LLM luôn tool_call → phải dừng ở budget
+_calls["n"] = -999  # hack: make ask_llm never reach final_answer
+def _always_tool(state): return {"type": "tool_call", "tool": "ping", "args": {}}
+_orig = ask_llm
+globals()["ask_llm"] = _always_tool
+out2 = run_agent("test2")
+assert out2 == "Hết ngân sách lặp.", f"budget fail: {out2}"
+print("ALL_TESTS_PASSED")`,
+      hints: [
+        'while state["i"] < MAX_ITERATIONS: — và nhớ state["i"] += 1 mỗi vòng.',
+        'Kiểm tra type trước: if type=="final_answer" return; if type=="tool_call" execute; else ghi invalid.',
+        'Sau while (hết budget) mới return "Hết ngân sách lặp." — đừng return trong loop.',
+        'Guard clause: xử lý nhánh lạ TRƯỚC, nhánh chính sau — tránh else lồng.',
+      ],
+      explanation: 'Đây là xương sống của loop.py: budget check → LLM → branch theo decision → ghi observation → lặp. Ba lớp an toàn: final_answer thoát êm, guard bắt decision lạ, max_iterations chốt chặn cuối.',
+    },
+  },
+
+  'lab-predict-scope': {
+    id: 'lab-predict-scope', moduleId: 'm2', kind: 'predict',
+    title: 'Predict: scope, return & side effect',
+    brief: 'Đọc code và đoán output — kiểm tra hiểu biết về scope biến, return value và mutation qua tham chiếu.',
+    predict: {
+      code: { lang: 'python', source: `count = 0          # global
+
+def bump():
+    count = 5          # biến LOCAL mới — không đụng global!
+    return count
+
+def add_obs(obs, item):
+    obs.append(item)   # sửa list TRUYỀN VÀO — side effect
+
+observations = []
+add_obs(observations, "first")
+x = bump()
+
+print(count, x, len(observations))` },
+      question: 'Output là gì?',
+      options: ['5 5 1', '0 5 1', '5 5 0', '0 5 0'],
+      answer: 1,
+      explanation: 'count=5 trong bump() là biến local — global count vẫn 0. add_obs sửa list qua tham chiếu → len=1. Đây là khác biệt "gán biến" (local) vs "mutate object chia sẻ" (side effect).',
+    },
+  },
+
+  'lab-py-tool-class': {
+    id: 'lab-py-tool-class', moduleId: 'm2', kind: 'python',
+    title: 'Tool class + Registry bằng OOP',
+    brief: 'Xây một ToolRegistry + Executor bằng class và composition — bản thu nhỏ của kiến trúc harness.',
+    python: {
+      prompt: `Implement 2 class:
+
+1. Registry — __init__ tạo self._tools={}; register(name, fn); get(name) trả fn hoặc None; names() trả list tên.
+
+2. Executor — __init__(registry) (composition!); run(name, args):
+   - tool không tồn tại → {"ok": False, "error": "unknown_tool"}
+   - tool raise exception → {"ok": False, "error": str(e)}
+   - thành công → {"ok": True, "result": <giá trị>}`,
+      starterCode: `def read_file(path):
+    return "content of " + path
+
+def bad_tool():
+    raise RuntimeError("boom")
+
+class Registry:
+    # TODO
+    pass
+
+class Executor:
+    # TODO: __init__(registry), run(name, args)
+    pass`,
+      expectedStdout: '',
+      tests: `reg = Registry()
+reg.register("read_file", read_file)
+reg.register("bad", bad_tool)
+assert reg.get("read_file") is read_file
+assert reg.get("nope") is None
+assert "read_file" in reg.names()
+ex = Executor(reg)
+assert ex.run("read_file", {"path": "a.txt"}) == {"ok": True, "result": "content of a.txt"}
+r = ex.run("nope", {})
+assert r["ok"] == False and r["error"] == "unknown_tool"
+r2 = ex.run("bad", {})
+assert r2["ok"] == False and "boom" in r2["error"]
+print("ALL_TESTS_PASSED")`,
+      hints: [
+        'Registry chỉ là wrapper quanh dict: self._tools[name] = fn.',
+        'Executor giữ registry qua self.registry = registry trong __init__.',
+        'run(): lấy fn = self.registry.get(name); check None trước; bọc try/except quanh fn(**args).',
+        'Contract của run(): LUÔN trả dict — không exception nào lọt ra ngoài.',
+      ],
+      explanation: 'Registry (dữ liệu) + Executor (hành vi) tách biệt qua composition — Executor inject Registry, không tự tạo. Đổi registry không đụng Executor = test được bằng mock.',
+    },
+  },
+
+  'lab-py-error-obs': {
+    id: 'lab-py-error-obs', moduleId: 'm2', kind: 'python',
+    title: 'Exception → error observation',
+    brief: 'Implement execute_tool với contract "error as data": mọi sự cố thành dict {"ok": false, ...} có phân loại.',
+    python: {
+      prompt: `Implement execute_tool(registry, name, args) — contract: LUÔN trả dict.
+
+- name không có trong registry → {"ok": False, "error": "unknown_tool", "valid": <list tên>}
+- fn raise FileNotFoundError → {"ok": False, "error": "file_not_found", "retryable": False}
+- fn raise TimeoutError → {"ok": False, "error": "timeout", "retryable": True}
+- fn raise lỗi khác → {"ok": False, "error": "unexpected", "detail": str(e)}
+- thành công → {"ok": True, "result": ...}`,
+      starterCode: `def read_file(path):
+    with open(path) as f: return f.read()
+
+def slow():
+    raise TimeoutError("30s")
+
+def weird():
+    raise ValueError("???")
+
+REGISTRY = {"read_file": read_file, "slow": slow, "weird": weird}
+
+def execute_tool(registry, name, args):
+    pass  # TODO: 3 tầng — unknown / typed errors / catch-all`,
+      expectedStdout: '',
+      tests: `r = execute_tool(REGISTRY, "ghost", {})
+assert r["ok"] == False and r["error"] == "unknown_tool" and "read_file" in r["valid"]
+r = execute_tool(REGISTRY, "read_file", {"path": "ghost.txt"})
+assert r["ok"] == False and r["error"] == "file_not_found" and r["retryable"] == False
+r = execute_tool(REGISTRY, "slow", {})
+assert r["error"] == "timeout" and r["retryable"] == True
+r = execute_tool(REGISTRY, "weird", {})
+assert r["error"] == "unexpected"
+print("ALL_TESTS_PASSED")`,
+      hints: [
+        'Check registry trước: if name not in registry → unknown_tool kèm list(registry).',
+        'Thứ tự except: FileNotFoundError, TimeoutError, rồi Exception cuối cùng.',
+        'retryable=True chỉ cho lỗi TRANSIENT (timeout); file_not_found là deterministic → False.',
+        'try chỉ bọc phần fn(**args) — đừng bọc cả hàm.',
+      ],
+      explanation: 'Đây là contract cốt lõi của executor.py: biến exception thành observation có phân loại retryable. LLM đọc error type để quyết định retry hay đổi hướng — error as data, không crash.',
+    },
+  },
+
+  'lab-py-json-state': {
+    id: 'lab-py-json-state', moduleId: 'm2', kind: 'python',
+    title: 'Serialize state ra JSON + trace JSONL',
+    brief: 'json.dumps/load cho state snapshot; viết trace event dạng JSONL — đúng 2 vai trò JSON của harness.',
+    python: {
+      prompt: `Implement 3 function (dùng json module):
+
+1. state_to_json(state) → string JSON của state dict
+2. json_to_state(text) → dict; JSON hỏng → trả {"observations": [], "i": 0} (bắt lỗi, không crash)
+3. trace_line(event) → một DÒNG JSONL: json.dumps(event) + "\\n"`,
+      starterCode: `import json
+
+def state_to_json(state):
+    pass
+
+def json_to_state(text):
+    pass
+
+def trace_line(event):
+    pass`,
+      expectedStdout: '',
+      tests: `s = {"task": "t", "i": 2, "observations": [{"ok": True}]}
+j = state_to_json(s)
+assert json.loads(j) == s, "round-trip phải giữ nguyên dữ liệu"
+assert json_to_state(j) == s
+assert json_to_state("not json {{{") == {"observations": [], "i": 0}
+line = trace_line({"event": "tool_call", "iter": 1})
+assert line.endswith("\\n") and json.loads(line.strip())["event"] == "tool_call"
+print("ALL_TESTS_PASSED")`,
+      hints: [
+        'state_to_json = json.dumps(state); json_to_state = json.loads(text) bọc try/except.',
+        'Bắt json.JSONDecodeError (hoặc ValueError) → trả default dict.',
+        'trace_line = json.dumps(event) + "\\n" — mỗi event một dòng độc lập.',
+        'JSONL cho phép append mà không đọc lại toàn bộ file — lý do trace dùng nó.',
+      ],
+      explanation: 'Ba vai trò JSON trong harness: config (đọc vào), snapshot (ghi-đọc hai chiều), trace (JSONL append-only). json_to_state bọc lỗi = state corrupt không crash run mới.',
+    },
+  },
+
+  'lab-predict-async': {
+    id: 'lab-predict-async', moduleId: 'm2', kind: 'predict',
+    title: 'Predict: thứ tự output của async code',
+    brief: '"Chạy event loop trong đầu" — đoán thứ tự print khi coroutine nhường nhau tại await.',
+    predict: {
+      code: { lang: 'python', source: `import asyncio
+
+async def job(name, delay):
+    print("start", name)
+    await asyncio.sleep(delay)     # nhường luồng ở đây
+    print("end", name)
+
+async def main():
+    await asyncio.gather(job("A", 2), job("B", 1))
+    print("done")
+
+asyncio.run(main())` },
+      question: 'Thứ tự output là gì?',
+      options: [
+        'start A, end A, start B, end B, done',
+        'start A, start B, end B, end A, done',
+        'start A, start B, end A, end B, done',
+        'start B, end B, start A, end A, done',
+      ],
+      answer: 1,
+      explanation: 'gather chạy song song: cả hai start trước. A sleep 2s nhường luồng → B sleep 1s xong TRƯỚC (end B), rồi end A. done cuối cùng. Đây là bản chất "chờ song song = max(t1,t2), không phải t1+t2".',
+    },
+  },
+
+  // ---------- M3: architecture labs ----------
+  'lab-predict-state': {
+    id: 'lab-predict-state', moduleId: 'm3', kind: 'predict',
+    title: 'Predict: state machine của agent run',
+    brief: 'Chạy state machine trong đầu — đoán trạng thái cuối cùng qua chuỗi transition.',
+    predict: {
+      code: { lang: 'python', source: `def transition(status, event):
+    match status, event:
+        case "RUNNING", "observation":  return "RUNNING"
+        case "RUNNING", "final_answer": return "VERIFYING"
+        case "VERIFYING", "pass":       return "DONE"
+        case "VERIFYING", "fail":       return "RUNNING"
+        case "RUNNING", "timeout":      return "TIMEOUT"
+        case _, _:                      return "INVALID"
+
+status = "RUNNING"
+for ev in ["observation", "final_answer", "fail", "observation", "final_answer", "pass"]:
+    status = transition(status, ev)
+
+print(status)` },
+      question: 'Trạng thái cuối cùng là gì?',
+      options: ['DONE', 'RUNNING', 'VERIFYING', 'TIMEOUT'],
+      answer: 0,
+      explanation: 'RUNNING →(obs)→ RUNNING →(final)→ VERIFYING →(fail)→ RUNNING →(obs)→ RUNNING →(final)→ VERIFYING →(pass)→ DONE. Verify fail quay về RUNNING — vòng "thử lại trong budget" thật của agent.',
+    },
+  },
+
+  // ---------- M4: LLM integration lab ----------
+  'lab-py-llm-decision': {
+    id: 'lab-py-llm-decision', moduleId: 'm4', kind: 'python',
+    title: 'Parse & validate decision từ LLM output',
+    brief: 'Implement parse_decision: trích JSON từ output LLM (có text thừa), validate schema + semantics — nửa sau của LLM Client.',
+    python: {
+      prompt: `Implement parse_decision(raw, valid_tools) → dict:
+
+- raw không chứa JSON parse được → {"ok": False, "error": "invalid_json"}
+- type không trong ["tool_call","final_answer"] → {"ok": False, "error": "bad_type"}
+- tool_call với tool không trong valid_tools → {"ok": False, "error": "unknown_tool"}
+- tool_call với args không phải dict → {"ok": False, "error": "bad_args"}
+- final_answer với text không phải str → {"ok": False, "error": "bad_answer"}
+- hợp lệ → {"ok": True, "decision": <dict đã parse>}
+
+Gợi ý: LLM hay quấn text quanh JSON — trích từ '{' đầu đến '}' cuối.`,
+      starterCode: `import json
+
+def parse_decision(raw, valid_tools):
+    # TODO: extract -> json.loads -> validate schema -> validate semantics
+    pass`,
+      expectedStdout: '',
+      tests: `VT = ["read_file", "write_file"]
+r = parse_decision('{"type":"final_answer","text":"done"}', VT)
+assert r == {"ok": True, "decision": {"type": "final_answer", "text": "done"}}
+r = parse_decision('Sure! {"type":"tool_call","tool":"read_file","args":{"path":"a"}} — hope this helps', VT)
+assert r["ok"] == True and r["decision"]["tool"] == "read_file"
+assert parse_decision("no json here", VT)["error"] == "invalid_json"
+assert parse_decision('{"type":"dance"}', VT)["error"] == "bad_type"
+assert parse_decision('{"type":"tool_call","tool":"hack","args":{}}', VT)["error"] == "unknown_tool"
+assert parse_decision('{"type":"tool_call","tool":"read_file","args":"a.txt"}', VT)["error"] == "bad_args"
+assert parse_decision('{"type":"final_answer","text":42}', VT)["error"] == "bad_answer"
+print("ALL_TESTS_PASSED")`,
+      hints: [
+        'Trích JSON: start = raw.find("{"), end = raw.rfind("}") + 1 → json.loads(raw[start:end]).',
+        'Ba tầng theo thứ tự: parse → schema (type + trường bắt buộc) → semantics (tool tồn tại, args là dict).',
+        'Mỗi lỗi trả error KHÁC NHAU — LLM vòng sau cần biết sai chỗ nào để tự sửa.',
+        'isinstance(d.get("args"), dict) — đừng chỉ check tồn tại.',
+      ],
+      explanation: 'Đây là nửa validate của LLM Client: output LLM không-tin-được → qua 3 tầng kiểm tra → decision an toàn cho executor. Mỗi lỗi có tên riêng để LLM tự phục hồi.',
+    },
+  },
+
+  // ---------- M5: agent architecture labs ----------
+  'lab-sim-agent-run': {
+    id: 'lab-sim-agent-run', moduleId: 'm5', kind: 'simulation',
+    title: 'Simulation: agent run với verify + budget',
+    brief: 'Step qua một run đầy đủ: LLM chọn tool, executor chạy, observation tích lũy, verifier bắt false-claim, budget chốt chặn. Xem state chuyển qua từng phase.',
+    scenario: {
+      diagramId: 'agent-loop',
+      steps: [
+        { id: 's0', phase: 'INPUT', title: 'Task + budget khởi tạo',
+          explanation: 'Run bắt đầu: state khởi tạo với task, observations rỗng, budget = 5 iterations. Orchestrator cấp ngân sách — không phải LLM.',
+          state: { task: '"Đếm file .py trong src/"', observations: [], i: 0, budget: 5, status: 'RUNNING' },
+          activeNodes: ['user', 'state'], activeEdges: ['a1'] },
+        { id: 's1', phase: 'DECIDE', title: 'Vòng 1: LLM chọn tool',
+          explanation: 'LLM nhận prompt (task + tools + state) → trả tool_call. Quyết định là của LLM; điều phối là của loop.',
+          state: { i: 1, decision: { type: 'tool_call', tool: 'find', args: { pattern: '*.py', path: 'src/' } }, status: 'RUNNING' },
+          activeNodes: ['loop', 'llm'], activeEdges: ['a2', 'a3'] },
+        { id: 's2', phase: 'ACT+OBSERVE', title: 'Tool chạy → observation vào state',
+          explanation: 'Executor chạy find → trả 12 file. Observation append vào state — LLM vòng sau sẽ THẤY nó.',
+          state: { i: 1, observations: ['{"files": 12, "list": ["a.py","b.py",...] }'], status: 'RUNNING' },
+          activeNodes: ['tool', 'state'], activeEdges: ['a4', 'a8'] },
+        { id: 's3', phase: 'DECIDE', title: 'Vòng 2: LLM trả final_answer (sai!)',
+          explanation: 'LLM tuyên bố "Có 10 file .py" — nhưng observation nói 12. Nếu tin luôn → FALSE SUCCESS.',
+          state: { i: 2, decision: { type: 'final_answer', text: 'Có 10 file .py' }, status: 'VERIFYING' },
+          activeNodes: ['llm', 'loop'], activeEdges: ['a3'] },
+        { id: 's4', phase: 'VERIFY', title: 'Verifier bắt false claim',
+          explanation: 'Verifier đối chiếu claim "10" với bằng chứng trong observations: "12". FAIL → ghi verify_failed observation, quay lại RUNNING trong budget.',
+          state: { i: 2, verify: { pass: false, why: 'claimed 10 != observed 12' }, status: 'RUNNING' },
+          activeNodes: ['state', 'loop'], activeEdges: ['a8'] },
+        { id: 's5', phase: 'DECIDE', title: 'Vòng 3: LLM tự sửa',
+          explanation: 'Vòng sau LLM thấy verify_failed + observation gốc → trả final_answer đúng "12 file". Verify lần này PASS.',
+          state: { i: 3, decision: { type: 'final_answer', text: 'Có 12 file .py' }, verify: { pass: true }, status: 'DONE' },
+          activeNodes: ['llm', 'loop'], activeEdges: ['a3', 'a10'] },
+        { id: 's6', phase: 'OUTPUT', title: 'Kết thúc có lý do + trace',
+          explanation: 'Run DONE với finish reason + trace đầy đủ 3 iterations. Nếu hết budget mà chưa verify pass → TIMEOUT êm, không treo.',
+          state: { status: 'DONE', answer: '"Có 12 file .py"', iterations_used: 3, trace: '3 iters, 1 verify_fail, 1 tool_call' },
+          activeNodes: ['loop', 'user'], activeEdges: ['a10'] },
+      ],
+    },
+  },
+
+  'lab-py-context-window': {
+    id: 'lab-py-context-window', moduleId: 'm5', kind: 'python',
+    title: 'Context builder: cắt + compact observations',
+    brief: 'Viết build_messages: giữ system + task + K observation gần nhất, tóm tắt phần cũ, compact observation dài — kỹ năng quản context.',
+    python: {
+      prompt: `Implement hai function:
+
+1. compact(obs, limit=80) — nếu str(obs) dài hơn limit: trả head + "...[{n} chars]" + tail (mỗi phần ~limit/2); ngắn thì trả nguyên.
+
+2. build_messages(task, observations, keep=3) → list dict:
+   - phần tử 0: {"role":"user","content":f"Task: {task}"}
+   - nếu len(obs) > keep: thêm {"role":"user","content":f"Tom tat {n} buoc cu"} trước recent
+   - sau đó mỗi observation trong keep cuối → {"role":"user","content": compact(o)}`,
+      starterCode: `def compact(obs, limit=80):
+    pass
+
+def build_messages(task, observations, keep=3):
+    pass`,
+      expectedStdout: '',
+      tests: `assert compact("ngắn") == "ngắn"
+long = "x" * 200
+c = compact(long)
+assert len(c) < 200 and "chars" in c
+msgs = build_messages("t", [{"i":1},{"i":2}])
+assert msgs[0] == {"role": "user", "content": "Task: t"}
+assert len(msgs) == 3  # task + 2 obs
+msgs2 = build_messages("t", [{"i":n} for n in range(10)], keep=3)
+assert msgs2[1]["content"].startswith("Tom tat"), "phải tóm tắt phần cũ"
+assert len(msgs2) == 5  # task + summary + 3 recent
+print("ALL_TESTS_PASSED")`,
+      hints: [
+        'compact: nếu len(str(obs)) <= limit trả nguyên; không thì head = s[:limit//2], tail = s[-limit//2:].',
+        'build_messages: luôn mở bằng task message.',
+        'Khi obs dài: summary message cho phần obs[:-keep], rồi compact từng cái trong obs[-keep:].',
+        'Đếm kỹ: 1 task + 1 summary + keep recent = tổng.',
+      ],
+      explanation: 'Đây là Context Builder của harness: ngân sách context hữu hạn → giữ gần-nhất, tóm tắt cũ, compact dài. Quyết định "đưa gì vào prompt" = trí nhớ thật của agent.',
+    },
+  },
+
+  // ---------- M7: testing lab ----------
+  'lab-py-test-tool': {
+    id: 'lab-py-test-tool', moduleId: 'm7', kind: 'python',
+    title: 'Viết unit test cho executor (AAA)',
+    brief: 'Tự viết test theo arrange-act-assert cho một executor — kỹ năng kiểm chứng component, không chỉ chạy code.',
+    python: {
+      prompt: `Executor và Registry đã viết sẵn. Hãy viết 3 unit test (function test_* chạy được):
+
+- test_success: tool "add" trả {"ok": True, "result": 5} khi args {"a":2,"b":3}
+- test_unknown: tool không có → {"ok": False, "error": "unknown_tool"}
+- test_tool_error: tool raise → {"ok": False} và có key "error"
+
+Mỗi test = arrange/act/assert. assert là bắt buộc — không assert = không test.`,
+      starterCode: `class Registry:
+    def __init__(self): self._t = {}
+    def register(self, n, f): self._t[n] = f
+    def get(self, n): return self._t.get(n)
+
+class Executor:
+    def __init__(self, reg): self.reg = reg
+    def run(self, name, args):
+        fn = self.reg.get(name)
+        if fn is None: return {"ok": False, "error": "unknown_tool"}
+        try: return {"ok": True, "result": fn(**args)}
+        except Exception as e: return {"ok": False, "error": str(e)}
+
+def add(a, b): return a + b
+def boom(): raise RuntimeError("explode")
+
+# TODO: viết 3 test functions
+def test_success():
+    pass
+def test_unknown():
+    pass
+def test_tool_error():
+    pass`,
+      expectedStdout: '',
+      tests: `# chạy các test user viết
+for _t in [test_success, test_unknown, test_tool_error]:
+    _t()   # raise nếu assert fail
+# kiểm chứng test thật sự kiểm chứng (không phải pass rỗng):
+import inspect
+src = inspect.getsource(test_success) + inspect.getsource(test_unknown) + inspect.getsource(test_tool_error)
+assert src.count("assert") >= 3, "mỗi test cần ít nhất một assert"
+print("ALL_TESTS_PASSED")`,
+      hints: [
+        'Arrange: reg = Registry(); reg.register("add", add); ex = Executor(reg).',
+        'Act: r = ex.run("add", {"a": 2, "b": 3}). Assert: r == {"ok": True, "result": 5}.',
+        'test_unknown: ex.run("ghost", {}) → check r["ok"] == False.',
+        'test_tool_error: register "boom" rồi run — kiểm có key "error".',
+      ],
+      explanation: 'Bạn vừa viết test cho component thật theo AAA — và meta-test kiểm chứng test của bạn thật sự assert (test phải kiểm chứng điều gì đó, không chỉ chạy không-lỗi).',
+    },
+  },
+
+  // ---------- CLI labs (Virtual CLI — simulated shell) ----------
+  'lab-cli-01': {
+    id: 'lab-cli-01', moduleId: 'm1', kind: 'cli',
+    title: 'CLI-01: Điều hướng một project',
+    brief: 'Dùng pwd/ls/tree/cat/grep để "đọc" một repository lạ — xác định vị trí, cấu trúc, entry point. Virtual CLI, filesystem mô phỏng.',
+    cli: cliExercises['lab-cli-01'],
+  },
+  'lab-cli-02': {
+    id: 'lab-cli-02', moduleId: 'm2', kind: 'cli',
+    title: 'CLI-02: Dựng cấu trúc project',
+    brief: 'Từ thư mục trống, dựng skeleton Agent Harness: src/, tests/, README, config.json — rồi tự kiểm chứng bằng tree.',
+    cli: cliExercises['lab-cli-02'],
+  },
+  'lab-cli-03': {
+    id: 'lab-cli-03', moduleId: 'm2', kind: 'cli',
+    title: 'CLI-03: File & configuration lifecycle',
+    brief: 'Backup → modify → verify một file config JSON; mv/archive; tạo .env.example. Quy trình vận hành config đúng chuẩn.',
+    cli: cliExercises['lab-cli-03'],
+  },
+  'lab-cli-04': {
+    id: 'lab-cli-04', moduleId: 'm4', kind: 'cli',
+    title: 'CLI-04: Environment variables & secrets',
+    brief: 'Đọc env, đặt biến môi trường mock bằng export, đảm bảo .env nằm trong .gitignore. Không có secret thật nào.',
+    cli: cliExercises['lab-cli-04'],
+  },
+  'lab-cli-05': {
+    id: 'lab-cli-05', moduleId: 'm3', kind: 'cli',
+    title: 'CLI-05: Điều tra một Agent Harness repo',
+    brief: 'find/grep/cat qua một harness thu nhỏ: tìm planner, registry, executor, verifier; đọc trace; trả lời bằng bằng chứng.',
+    cli: cliExercises['lab-cli-05'],
+  },
+  'lab-cli-06': {
+    id: 'lab-cli-06', moduleId: 'm5', kind: 'cli',
+    title: 'CLI-06: Debug một agent hỏng',
+    brief: 'Log → config → filesystem: tìm root cause của run fail, sửa state đúng, chạy verify.py để kiểm chứng.',
+    cli: cliExercises['lab-cli-06'],
+  },
+  'lab-cli-07': {
+    id: 'lab-cli-07', moduleId: 'm6', kind: 'cli',
+    title: 'CLI-07: Process & permissions (simulated)',
+    brief: 'ps/kill trên process mô phỏng, ls -l/chmod trên quyền file, chẩn đoán "Permission denied". Được ghi nhãn rõ là giả lập.',
+    cli: cliExercises['lab-cli-07'],
+  },
+  'lab-cli-08': {
+    id: 'lab-cli-08', moduleId: 'm6', kind: 'cli',
+    title: 'CLI-08: Docker workflow (simulated)',
+    brief: 'build → run → ps → logs → stop → rm trên engine Docker mô phỏng. Học lifecycle container mà không cần Docker thật.',
+    cli: cliExercises['lab-cli-08'],
+  },
+  'lab-cli-09': {
+    id: 'lab-cli-09', moduleId: 'm4', kind: 'cli',
+    title: 'CLI-09: Mock API với curl',
+    brief: 'Gọi các endpoint mock deterministic: đọc status code, JSON body, response lỗi, và cấu trúc tool_call của LLM.',
+    cli: cliExercises['lab-cli-09'],
+  },
+  'lab-cli-10': {
+    id: 'lab-cli-10', moduleId: 'm8', kind: 'cli',
+    title: 'CLI-10: Final harness workspace',
+    brief: 'Tổng hợp: sửa config sai, tạo .env, vá .gitignore, chạy eval script đến khi PASS — quy trình "đưa repo về green".',
+    cli: cliExercises['lab-cli-10'],
   },
 };
 

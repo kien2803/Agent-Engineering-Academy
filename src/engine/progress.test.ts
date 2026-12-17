@@ -26,6 +26,7 @@ function m1Complete(): ProgressSnapshot {
     'lab-predict-vars': { completed: true, score: 100 },
     'lab-debug-wrong-file': { completed: true, score: 80 },
     'lab-python-taskproc': { completed: true, score: 100 },
+    'lab-cli-01': { completed: true, score: 100 },
   };
   return { lessons, labs };
 }
@@ -58,7 +59,8 @@ describe('module gating', () => {
     expect(isLabUnlocked('lab-agent-loop', snap())).toBe(true);      // m1 lab, m1 open
     expect(isLessonUnlocked(l2, snap())).toBe(true);                  // authored + open module
     expect(isLessonUnlocked(getLesson('m2-l1')!, snap())).toBe(false); // locked module
-    expect(isLessonUnlocked(getLesson('m2-l1')!, m1Complete())).toBe(false); // unlocked but no content yet
+    expect(isLessonUnlocked(getLesson('m2-l1')!, m1Complete())).toBe(true); // m2 unlocked + authored
+    expect(isLessonUnlocked(getLesson('m3-l1')!, m1Complete())).toBe(false); // m3 still locked
   });
 });
 
@@ -66,7 +68,7 @@ describe('recommendation', () => {
   it('recommends first unpassed authored lesson', () => {
     expect(nextRecommendedLesson(snap())?.id).toBe('m1-l1');
     const p = m1Complete();
-    expect(nextRecommendedLesson(p)).toBeUndefined(); // m1 done, m2 has no authored content
+    expect(nextRecommendedLesson(p)?.id).toBe('m2-l1'); // m1 done → next is m2's first lesson
   });
 });
 

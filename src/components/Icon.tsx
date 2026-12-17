@@ -4,7 +4,7 @@
 export type IconName =
   | 'dashboard' | 'path' | 'project' | 'lab' | 'knowledge' | 'progress'
   | 'lock' | 'check' | 'bulb' | 'warn' | 'clock' | 'target' | 'note'
-  | 'module' | 'back' | 'next' | 'send' | 'reset';
+  | 'module' | 'back' | 'next' | 'send' | 'reset' | 'terminal' | 'play';
 
 const PATHS: Record<IconName, string> = {
   dashboard: 'M3.5 3.5h7v7h-7zM13.5 3.5h7v7h-7zM3.5 13.5h7v7h-7zM13.5 13.5h7v7h-7z',
@@ -25,6 +25,8 @@ const PATHS: Record<IconName, string> = {
   next: 'M9 5l7 7-7 7',
   send: 'M4 12l16-8-5.5 16-3.5-6.5L4 12zM11 13.5l4.5-4.5',
   reset: 'M4 5v5h5M4.5 10a8 8 0 1 1-.7 4.5',
+  terminal: 'M4 4.5h16v15H4zM7.5 9.5l3 3-3 3M12.5 15.5h4',
+  play: 'M7 4.5l12 7.5-12 7.5z',
 };
 
 export function Icon({ name, size = 16, className, style }: {

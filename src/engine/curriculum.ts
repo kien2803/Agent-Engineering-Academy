@@ -1,18 +1,16 @@
 import type { Lesson, Module } from './types';
 import { m1Lessons } from './content-m1';
+import { m2Lessons } from './content-m2';
+import { m3Lessons } from './content-m3';
+import { m4Lessons } from './content-m4';
+import { m5Lessons } from './content-m5';
+import { m6Lessons } from './content-m6';
+import { m7Lessons } from './content-m7';
+import { m8Lessons } from './content-m8';
 
-// Full 8-module curriculum. Module 1 is fully authored.
-// Later modules are structured stubs (hasContent: false) — the learning map is
-// real, content is authored progressively. Locked by prerequisites anyway.
-
-function stub(id: string, moduleId: string, index: number, title: string,
-  objectives: string[], connection: string): Lesson {
-  return {
-    id, moduleId, index, title, minutes: 30, objectives,
-    sections: [], quiz: [], labIds: [], concepts: [],
-    projectConnection: connection, hasContent: false,
-  };
-}
+// Full 8-module curriculum — every module now has authored Vietnamese content
+// (hasContent: true). Each lesson links to real labs; each milestone has a
+// project deliverable tied to labs as implementation evidence.
 
 export const curriculum: Module[] = [
   {
@@ -30,131 +28,98 @@ export const curriculum: Module[] = [
       id: 'ms1', title: 'Task Processor v1',
       description: 'Chương trình nhận task dạng text, chọn tool bằng rule, thực thi, in trace, trả kết quả.',
       deliverable: 'fake_agent.py chạy được ≥2 loại task, trace 5 bước, không crash với task lạ.',
-      labIds: ['lab-python-taskproc'],
+      labIds: ['lab-python-taskproc', 'lab-cli-01'],
     },
   },
   {
     id: 'm2', index: 2,
     title: 'Python Programming Fundamentals',
-    overview: 'Đủ Python để đọc, viết và sửa code harness một cách có chủ đích: data types, collections, hàm, class, exception, file, JSON, async.',
-    objectives: ['Thành thạo kiểu dữ liệu & collections', 'Viết function/class có trách nhiệm rõ', 'Xử lý exception và file/JSON', 'Hiểu async/await ở mức khái niệm'],
-    lessons: [
-      stub('m2-l1', 'm2', 1, 'Variables, data types & collections', ['Biến và kiểu dữ liệu cơ bản', 'List/dict cho state & tool registry'], 'State và registry của harness được xây bằng dict/list.'),
-      stub('m2-l2', 'm2', 2, 'Functions, classes & modules', ['Hàm vs method', 'Class đóng gói component', 'Import & package'], 'Mỗi component harness là một class/module.'),
-      stub('m2-l3', 'm2', 3, 'Exception handling & error recovery', ['try/except/finally', 'Biến lỗi thành observation', 'Khi nào retry, khi nào dừng'], 'Tool executor biến exception thành observation.'),
-      stub('m2-l4', 'm2', 4, 'File I/O, JSON & serialization', ['Đọc/ghi file', 'JSON schema', 'Serialize state'], 'Tool args và trace log đều là JSON.'),
-      stub('m2-l5', 'm2', 5, 'Async/await cho I/O song song', ['Event loop ở mức khái niệm', 'Khi nào cần async', 'Timeout & cancellation'], 'Chạy nhiều tool call đồng thời trong executor.'),
-    ],
+    overview: 'Đủ Python để đọc, viết và sửa code harness một cách có chủ đích: data types, collections, control flow, functions, classes, exceptions, file/JSON, async.',
+    objectives: ['Thành thạo kiểu dữ liệu & collections', 'Viết function/class có trách nhiệm rõ', 'Xử lý exception và file/JSON', 'Hiểu async/await cho tool execution'],
+    lessons: m2Lessons,
     milestone: {
-      id: 'ms2', title: 'Modular task processor v2',
-      description: 'Refactor milestone 1 thành modules riêng: tools.py, registry.py, loop.py — có exception handling và JSON config.',
-      deliverable: 'App nhiều file, tool lỗi không làm crash loop, config đọc từ JSON.',
-      labIds: [],
+      id: 'ms2', title: 'Modular Python Task Processor',
+      description: 'Build một task processor nhiều file: reusable functions, data structures, JSON config, exception handling đúng.',
+      deliverable: 'Project src/ + tests/, config.json đọc được, tool lỗi → error dict không crash.',
+      labIds: ['lab-cli-02', 'lab-cli-03'],
     },
   },
   {
     id: 'm3', index: 3,
     title: 'Software Engineering & System Architecture',
-    overview: 'Từ code chạy được → hệ thống bảo trì được: components, separation of concerns, dependency, client-server, state management, repository structure, design patterns.',
-    objectives: ['Đọc cấu trúc một repository', 'Phân tích data flow & control flow của hệ thống', 'Thiết kế kiến trúc harness trên giấy'],
-    lessons: [
-      stub('m3-l1', 'm3', 1, 'Components, modules & separation of concerns', ['Chia hệ thống theo trách nhiệm', 'Interface giữa components'], 'Tách planner/executor/verifier của harness.'),
-      stub('m3-l2', 'm3', 2, 'Dependencies & data flow', ['Dependency graph', 'Coupling vs cohesion', 'Client/server'], 'Bản đồ dependency của harness.'),
-      stub('m3-l3', 'm3', 3, 'State management & sync/async', ['Vòng đời state', 'Bất đồng bộ trong hệ thống'], 'Execution state của một agent run.'),
-      stub('m3-l4', 'm3', 4, 'Đọc repository & design patterns cơ bản', ['Cấu trúc thư mục chuẩn', 'Registry, Strategy, Adapter'], 'Skeleton project cho harness.'),
-    ],
+    overview: 'Từ code chạy được → hệ thống bảo trì được: requirements, components, separation of concerns, dependency & data flow, state management, repository structure, design patterns.',
+    objectives: ['Phân biệt programming vs engineering', 'Chia component theo concern + interface rõ', 'Trace data flow & dependency graph', 'Thiết kế kiến trúc harness trên giấy'],
+    lessons: m3Lessons,
     milestone: {
       id: 'ms3', title: 'Harness architecture & skeleton',
-      description: 'Vẽ architecture diagram + dựng skeleton repo với module rỗng cho từng component.',
-      deliverable: 'Diagram + repo skeleton, mỗi module có docstring trách nhiệm.',
-      labIds: [],
+      description: 'Thiết kế kiến trúc Agent Harness + dựng skeleton repo Python modular cho từng component.',
+      deliverable: 'Architecture diagram + repo skeleton (src/, tests/, config) với docstring trách nhiệm mỗi module.',
+      labIds: ['lab-cli-01', 'lab-cli-02', 'lab-cli-05'],
     },
   },
   {
     id: 'm4', index: 4,
     title: 'API, HTTP & LLM Integration',
-    overview: 'Cách chương trình giao tiếp qua HTTP/REST, authentication, và tích hợp LLM API: prompt, structured output, tool calling, token & context window.',
-    objectives: ['Gọi REST API bằng Python', 'Quản lý API key qua env vars', 'Làm LLM trả structured output / tool call'],
-    lessons: [
-      stub('m4-l1', 'm4', 1, 'HTTP, REST & JSON qua mạng', ['Request/response lifecycle', 'Status code & headers'], 'Mọi LLM call là một HTTP request.'),
-      stub('m4-l2', 'm4', 2, 'Authentication & secrets', ['API key, env var', 'Không commit secrets'], 'Cấu hình provider cho harness.'),
-      stub('m4-l3', 'm4', 3, 'LLM API, prompt & context window', ['Messages format', 'Token & cost', 'System prompt'], 'ask_llm() của harness.'),
-      stub('m4-l4', 'm4', 4, 'Structured output & tool calling', ['JSON schema output', 'Function/tool calling protocol'], 'LLM trả tool_call object cho loop.'),
-    ],
+    overview: 'Cách chương trình giao tiếp qua HTTP/REST, authentication & secrets, và tích hợp LLM API: messages, context window, structured output, tool calling.',
+    objectives: ['Giải thích HTTP request/response + status codes', 'Quản lý API key qua env vars an toàn', 'Tích hợp LLM API: messages + structured output', 'Implement tool-call protocol có validate'],
+    lessons: m4Lessons,
     milestone: {
-      id: 'ms4', title: 'LLM integration module',
-      description: 'Module ask_llm() thật: gửi prompt, parse structured decision, handle API errors.',
-      deliverable: 'llm.py gọi API thật hoặc mock provider, trả decision có schema.',
-      labIds: [],
+      id: 'ms4', title: 'LLM provider adapter',
+      description: 'Build một LLM adapter nhận task → trả decision đã validate (structured output), xử lý lỗi API/rate limit đúng.',
+      deliverable: 'llm.py: ask(prompt)→decision dict, validate schema, retry/backoff, không hardcode secret.',
+      labIds: ['lab-cli-04', 'lab-cli-09', 'lab-py-llm-decision'],
     },
   },
   {
     id: 'm5', index: 5,
     title: 'AI Agent Architecture',
-    overview: 'Chatbot vs workflow vs agent; agent loop đầy đủ; planning, tool selection, observation, memory, verification, error recovery, single vs multi-agent.',
-    objectives: ['Thiết kế agent loop production-grade', 'Implement planner + executor + verifier', 'Error recovery & reliability'],
-    lessons: [
-      stub('m5-l1', 'm5', 1, 'Chatbot, workflow hay agent?', ['Phân biệt 3 kiến trúc', 'Khi nào cần agent'], 'Quyết định kiến trúc cho harness.'),
-      stub('m5-l2', 'm5', 2, 'Planning & task decomposition', ['Chia task thành steps', 'Plan có cấu trúc'], 'Planner component.'),
-      stub('m5-l3', 'm5', 3, 'Tool selection, execution & observation', ['Chọn tool đúng', 'Chuẩn hóa observation'], 'Executor + registry nâng cấp.'),
-      stub('m5-l4', 'm5', 4, 'Memory, verification & error recovery', ['Short/long memory', 'Verify outcome thật', 'Retry & fallback'], 'Verifier component + reliability.'),
-      stub('m5-l5', 'm5', 5, 'Single vs multi-agent', ['Orchestrator-worker', 'Khi nào multi-agent là overkill'], 'Mở rộng kiến trúc.'),
-    ],
+    overview: 'Chatbot vs workflow vs agent; agent loop đầy đủ; planning & decomposition; tool registry/execution; state/memory/context; verification, reliability & recovery; single vs multi-agent.',
+    objectives: ['Biết khi nào cần agent vs workflow', 'Thiết kế agent loop với đủ điều kiện dừng', 'Implement planner + executor + registry + verifier', 'Quản lý state/memory/context và reliability'],
+    lessons: m5Lessons,
     milestone: {
-      id: 'ms5', title: 'Agent hoàn chỉnh nhiệm vụ nhiều bước',
-      description: 'Agent tự plan, gọi nhiều tool liên tiếp, verify kết quả thật trước khi trả lời.',
-      deliverable: 'Run end-to-end một task 3-5 bước có verification.',
-      labIds: [],
+      id: 'ms5', title: 'Agent thực thi multi-step + verify',
+      description: 'Build agent chạy một task nhiều bước dùng tools, và verify kết quả THẬT trước khi báo xong.',
+      deliverable: 'Run end-to-end một task 3-5 tool_call, có verify bằng chứng khách quan, có trace.',
+      labIds: ['lab-cli-05', 'lab-cli-06', 'lab-sim-agent-run'],
     },
   },
   {
     id: 'm6', index: 6,
     title: 'Operating Systems, Linux & Docker',
-    overview: 'Môi trường agent thực thi: process, terminal, filesystem, permissions, env vars, Docker containers, isolation, resource limits, timeout.',
-    objectives: ['Điều hướng Linux bằng terminal', 'Đóng gói agent vào Docker', 'Isolation & resource limits cho tool execution'],
-    lessons: [
-      stub('m6-l1', 'm6', 1, 'OS, process & terminal', ['Process/thread', 'Shell & lệnh cơ bản'], 'Executor chạy process con.'),
-      stub('m6-l2', 'm6', 2, 'Filesystem, permissions & env vars', ['Path, quyền', 'Env var cho secrets'], 'Tool đọc/ghi file, cấu hình API key.'),
-      stub('m6-l3', 'm6', 3, 'Docker & container isolation', ['Image/container', 'Dockerfile', 'Resource limits & timeout'], 'Sandbox cho tool execution.'),
-    ],
+    overview: 'Môi trường agent thực thi: process, terminal & shell, filesystem & permissions, env vars, Docker image/container, isolation, resource limits, timeout.',
+    objectives: ['Giải thích process/exit code/stdin-out-err', 'Điều hướng terminal + filesystem Linux', 'Đóng gói và chạy trong Docker có giới hạn', 'Thiết kế execution sandbox cho tool'],
+    lessons: m6Lessons,
     milestone: {
-      id: 'ms6', title: 'Agent trong Docker',
-      description: 'Chạy agent + tool execution trong container có giới hạn tài nguyên và timeout.',
-      deliverable: 'Dockerfile + run script, tool bị treo bị kill đúng hạn.',
-      labIds: [],
+      id: 'ms6', title: 'Agent task trong container có kiểm soát',
+      description: 'Hiểu và chứng minh một agent task thực thi trong môi trường container có kiểm soát.',
+      deliverable: 'Dockerfile + run có workspace mount, env, resource limit, timeout, dọn sạch sau run.',
+      labIds: ['lab-cli-07', 'lab-cli-08'],
     },
   },
   {
     id: 'm7', index: 7,
     title: 'Testing, Debugging & Evaluation',
-    overview: 'Kiểm chứng agent một cách hệ thống: unit/integration/e2e test, logging, tracing, root cause analysis, benchmark accuracy/reliability/token efficiency.',
-    objectives: ['Viết test cho từng component', 'Root cause analysis có hệ thống', 'Xây benchmark đo chất lượng agent'],
-    lessons: [
-      stub('m7-l1', 'm7', 1, 'Testing: unit → integration → e2e', ['Test pyramid', 'Mock LLM để test'], 'Test suite cho harness.'),
-      stub('m7-l2', 'm7', 2, 'Logging, tracing & root cause analysis', ['Structured logging', 'Trace một run', 'RCA'], 'Hệ thống trace của harness.'),
-      stub('m7-l3', 'm7', 3, 'Benchmark & evaluation', ['Task success rate', 'Reliability, token efficiency', 'Eval harness'], 'Benchmark cho agent.'),
-    ],
+    overview: 'Kiểm chứng agent một cách hệ thống: unit/integration/e2e test, debugging & root cause analysis, logging/tracing/observability, benchmark & evaluation.',
+    objectives: ['Viết test 3 tầng cho harness', 'Debug bằng quy trình reproduce→RCA', 'Structured logging + trace có correlation', 'Xây benchmark đo chất lượng agent'],
+    lessons: m7Lessons,
     milestone: {
-      id: 'ms7', title: 'Evaluation system',
-      description: 'Bộ benchmark chạy N task, đo success rate, stability và token usage.',
-      deliverable: 'eval.py + report cho ≥5 task mẫu.',
-      labIds: [],
+      id: 'ms7', title: 'Test & evaluation system cho harness',
+      description: 'Build hệ thống test + benchmark: test cases cho component, evaluation chạy N task, report metrics.',
+      deliverable: 'eval.py + report: success rate, failure patterns, latency, token efficiency.',
+      labIds: ['lab-cli-06', 'lab-cli-10', 'lab-py-test-tool'],
     },
   },
   {
     id: 'm8', index: 8,
-    title: 'Final Project: AI Agent Harness',
-    overview: 'Tổng hợp toàn bộ: agent harness hoàn chỉnh với planning, tool execution sandboxed, verification, tracing, testing, benchmark và Docker.',
-    objectives: ['Tích hợp mọi component', 'Đạt tiêu chí reliability có đo được', 'Viết architecture report'],
-    lessons: [
-      stub('m8-l1', 'm8', 1, 'Tích hợp & hardening', ['Nối mọi module', 'Xử lý edge cases'], 'Hoàn thiện harness.'),
-      stub('m8-l2', 'm8', 2, 'Evaluation report & retrospection', ['Phân tích benchmark', 'Quyết định trade-off'], 'Báo cáo kỹ thuật cuối.'),
-    ],
+    title: 'Final Engineering Project: AI Agent Harness',
+    overview: 'Tổng hợp toàn bộ: tích hợp mọi component thành agent harness hoàn chỉnh — planning, tool execution, state, verification, tracing, testing, benchmark, và engineering review.',
+    objectives: ['Tích hợp mọi component qua composition root', 'Đạt tiêu chí reliability đo được', 'Test + benchmark + report', 'Bảo vệ quyết định kiến trúc'],
+    lessons: m8Lessons,
     milestone: {
       id: 'ms8', title: 'AI Agent Harness v1.0',
-      description: 'Hệ thống nhận task → plan → tools → execute → observe → recover → verify → trả kết quả tin cậy, kèm test suite và benchmark report.',
-      deliverable: 'Repo hoàn chỉnh: orchestration, sandboxed executor, verifier, logger, tests, eval report, Dockerfile.',
-      labIds: [],
+      description: 'Hệ thống modular, tested, documented: task → plan → tools → execute → observe → recover → verify → kết quả tin cậy.',
+      deliverable: 'Repo hoàn chỉnh: orchestration, executor, verifier, logger, tests, eval report, Dockerfile + architecture doc.',
+      labIds: ['lab-cli-10'],
     },
   },
 ];
