@@ -5,6 +5,8 @@ import { cliScripts } from '../engine/cli-labs';
 import { Md } from './Md';
 import { Icon } from './Icon';
 import { useProgress } from '../store/useProgress';
+import { useLang } from '../store/useLang';
+import { T } from '../engine/i18n';
 
 interface Line { kind: 'cmd' | 'out' | 'err' | 'sys'; text: string }
 
@@ -21,6 +23,8 @@ export function CliLab({ labId, cliKey, exercise, canRecord }: {
   const completeLab = useProgress(s => s.completeLab);
   const saveSession = useProgress(s => s.saveCliSession);
   const clearSession = useProgress(s => s.clearCliSession);
+  const lang = useLang(s => s.lang);
+  const t = (vi: string, en: string) => T(lang, vi, en);
   // restore an autosaved session INSIDE the memo: replay commands through the
   // deterministic engine — rebuilds VFS/cwd/env/process/docker state AND the
   // display lines. Doing it here (not in a useState initializer) keeps shell
@@ -29,9 +33,10 @@ export function CliLab({ labId, cliKey, exercise, canRecord }: {
   // boot lines are identical either way.
   const [sh, bootLines] = useMemo(() => {
     const shell = new VirtualShell({ ...exercise.setup, scripts: cliScripts[cliKey] });
+    const langNow = useLang.getState().lang;
     const boot: Line[] = [
-      { kind: 'sys', text: 'Agent Engineering Academy — VIRTUAL CLI (mô phỏng; không có shell thật, không có container thật, không có request mạng thật)' },
-      { kind: 'sys', text: "Gõ 'help' để xem các lệnh được hỗ trợ. 'reset' không tồn tại như lệnh — dùng nút Reset." },
+      { kind: 'sys', text: T(langNow, 'Agent Engineering Academy — VIRTUAL CLI (mô phỏng; không có shell thật, không có container thật, không có request mạng thật)', 'Agent Engineering Academy — VIRTUAL CLI (simulated; no real shell, no real containers, no real network requests)') },
+      { kind: 'sys', text: T(langNow, "Gõ 'help' để xem các lệnh được hỗ trợ. 'reset' không tồn tại như lệnh — dùng nút Reset.", "Type 'help' to see supported commands. 'reset' is not a command — use the Reset button.") },
     ];
     const saved = useProgress.getState().cliSessions[labId];
     if (saved?.cmds.length) {
@@ -43,7 +48,7 @@ export function CliLab({ labId, cliKey, exercise, canRecord }: {
         if (res.stdout) boot.push({ kind: 'out', text: res.stdout });
         if (res.stderr) boot.push({ kind: 'err', text: res.stderr });
       }
-      boot.push({ kind: 'sys', text: `— Phiên làm việc trước đã được khôi phục (${saved.cmds.length} lệnh). Nhấn Reset để làm lại từ đầu.` });
+      boot.push({ kind: 'sys', text: T(langNow, `— Phiên làm việc trước đã được khôi phục (${saved.cmds.length} lệnh). Nhấn Reset để làm lại từ đầu.`, `— Previous session restored (${saved.cmds.length} commands). Press Reset to start over.`) });
     }
     return [shell, boot] as const;
   }, [cliKey, exercise, labId]);
@@ -112,8 +117,9 @@ export function CliLab({ labId, cliKey, exercise, canRecord }: {
     sh.reset();
     recordedRef.current = false;
     setDone(false);
+    setHintIdx(0);
     clearSession(labId);
-    setLines([{ kind: 'sys', text: 'Môi trường đã reset về trạng thái ban đầu của bài tập.' }]);
+    setLines([{ kind: 'sys', text: t('Môi trường đã reset về trạng thái ban đầu của bài tập.', 'Environment reset to the exercise\'s initial state.') }]);
     refresh();
     inputRef.current?.focus();
   }
@@ -148,8 +154,8 @@ export function CliLab({ labId, cliKey, exercise, canRecord }: {
   return (
     <div className="cli-lab">
       <div className="callout">
-        <div className="ttl"><Icon name="terminal" size={13} /> Virtual CLI Environment — mô phỏng</div>
-        <div className="small">Shell, filesystem, process, Docker và HTTP đều được MÔ PHỎNG deterministic trong browser. Không có lệnh nào chạy trên máy thật — nhưng state bạn thay đổi là thật và được chấm điểm thật.</div>
+        <div className="ttl"><Icon name="terminal" size={13} /> {t('Virtual CLI Environment — mô phỏng', 'Virtual CLI Environment — simulated')}</div>
+        <div className="small">{t('Shell, filesystem, process, Docker và HTTP đều được MÔ PHỎNG deterministic trong browser. Không có lệnh nào chạy trên máy thật — nhưng state bạn thay đổi là thật và được chấm điểm thật.', 'Shell, filesystem, processes, Docker and HTTP are all SIMULATED deterministically in the browser. Nothing runs on a real machine — but the state you change is real and scored for real.')}</div>
       </div>
 
       {exercise.modes.length > 1 && (
@@ -158,7 +164,7 @@ export function CliLab({ labId, cliKey, exercise, canRecord }: {
             <button key={m} className={mode === m ? 'primary small' : 'ghost small'} onClick={() => setMode(m)}>{MODE_LABEL[m]}</button>
           ))}
           <span className="dim small" style={{ marginLeft: 'auto' }}>
-            {isGuided ? 'Hướng dẫn từng bước' : isChallenge ? 'Tự làm — chỉ có mục tiêu' : 'Khám phá tự do'}
+            {isGuided ? t('Hướng dẫn từng bước', 'Step-by-step guidance') : isChallenge ? t('Tự làm — chỉ có mục tiêu', 'On your own — goals only') : t('Khám phá tự do', 'Free exploration')}
           </span>
         </div>
       )}
@@ -170,10 +176,10 @@ export function CliLab({ labId, cliKey, exercise, canRecord }: {
             <div className="card">
               <div className="lbl" style={{ marginBottom: 6 }}>Briefing</div>
               <Md text={exercise.description} />
-              <div className="lbl" style={{ margin: '10px 0 6px' }}>Nhiệm vụ</div>
-              {exercise.tasks.map((t, i) => (
-                <div key={t.id} className="objective-chip" style={{ fontSize: 12.5 }}>
-                  <span className="step-badge">{i + 1}</span><span><Md text={t.text} /></span>
+              <div className="lbl" style={{ margin: '10px 0 6px' }}>{t('Nhiệm vụ', 'Tasks')}</div>
+              {exercise.tasks.map((task, i) => (
+                <div key={task.id} className="objective-chip" style={{ fontSize: 12.5 }}>
+                  <span className="step-badge">{i + 1}</span><span><Md text={task.text} /></span>
                 </div>
               ))}
             </div>
@@ -182,21 +188,21 @@ export function CliLab({ labId, cliKey, exercise, canRecord }: {
             <div className="card">
               <div className="lbl" style={{ marginBottom: 6 }}>Challenge</div>
               <Md text={exercise.challenge} />
-              <p className="small muted" style={{ marginTop: 8 }}>Không có chỉ dẫn từng bước — tự quyết định lệnh. Checklist bên phải vẫn chấm theo state thật.</p>
+              <p className="small muted" style={{ marginTop: 8 }}>{t('Không có chỉ dẫn từng bước — tự quyết định lệnh. Checklist bên phải vẫn chấm theo state thật.', 'No step-by-step instructions — choose the commands yourself. The checklist on the right still scores real state.')}</p>
             </div>
           )}
           {mode === 'exploration' && (
             <div className="card">
               <div className="lbl" style={{ marginBottom: 6 }}>Exploration</div>
               <Md text={exercise.description} />
-              <p className="small muted">Workspace tự do: thử lệnh, phá rồi Reset. Checklist vẫn hiển thị nếu bạn muốn hoàn thành mục tiêu.</p>
+              <p className="small muted">{t('Workspace tự do: thử lệnh, phá rồi Reset. Checklist vẫn hiển thị nếu bạn muốn hoàn thành mục tiêu.', 'Free workspace: try commands, break things, then Reset. The checklist stays visible if you want to complete the goals.')}</p>
             </div>
           )}
           <div className="card" style={{ marginTop: 12 }}>
             <div className="row between">
-              <strong className="small">Hints (lộ dần)</strong>
+              <strong className="small">{t('Hints (lộ dần)', 'Hints (reveal gradually)')}</strong>
               <button className="ghost small" disabled={hintIdx >= exercise.hints.length} onClick={() => setHintIdx(h => h + 1)}>
-                Mở hint {Math.min(hintIdx + 1, exercise.hints.length)}/{exercise.hints.length}
+                {t('Mở hint', 'Reveal hint')} {Math.min(hintIdx + 1, exercise.hints.length)}/{exercise.hints.length}
               </button>
             </div>
             {exercise.hints.slice(0, hintIdx).map((h, i) => (
@@ -236,7 +242,7 @@ export function CliLab({ labId, cliKey, exercise, canRecord }: {
           </div>
           {done && (
             <div className="callout ok" style={{ marginTop: 10 }}>
-              <div className="ttl"><Icon name="check" size={13} /> Mọi tiêu chí đã đạt — lab hoàn thành</div>
+              <div className="ttl"><Icon name="check" size={13} /> {t('Mọi tiêu chí đã đạt — lab hoàn thành', 'All criteria met — lab complete')}</div>
               <div className="small"><Md text={exercise.completionNote} /></div>
             </div>
           )}
@@ -245,7 +251,7 @@ export function CliLab({ labId, cliKey, exercise, canRecord }: {
         {/* RIGHT: state inspector + criteria */}
         <div className="cli-side">
           <div className="card">
-            <div className="lbl" style={{ marginBottom: 6 }}>Tiêu chí nghiệm thu (tự động)</div>
+            <div className="lbl" style={{ marginBottom: 6 }}>{t('Tiêu chí nghiệm thu (tự động)', 'Acceptance criteria (automatic)')}</div>
             {evals.map(e => (
               <div key={e.id} className={`crit ${e.ok ? 'ok' : ''}`}>
                 <Icon name={e.ok ? 'check' : 'target'} size={12} />
@@ -255,7 +261,7 @@ export function CliLab({ labId, cliKey, exercise, canRecord }: {
                 </div>
               </div>
             ))}
-            {evals.length === 0 && <p className="small muted">Bài tự do — không có tiêu chí.</p>}
+            {evals.length === 0 && <p className="small muted">{t('Bài tự do — không có tiêu chí.', 'Free-form exercise — no criteria.')}</p>}
           </div>
 
           <div className="card" style={{ marginTop: 12 }}>
@@ -271,7 +277,7 @@ export function CliLab({ labId, cliKey, exercise, canRecord }: {
 
           {(envEntries.length > 0 || sh.docker.images.length > 0 || sh.processes.length > 3) && (
             <div className="card" style={{ marginTop: 12 }}>
-              <div className="lbl" style={{ marginBottom: 6 }}>Môi trường</div>
+              <div className="lbl" style={{ marginBottom: 6 }}>{t('Môi trường', 'Environment')}</div>
               {envEntries.length > 0 && (
                 <div className="sim-state" style={{ marginBottom: 8 }}>
                   {envEntries.map(([k, v]) => `${k}=${v}`).join('\n')}

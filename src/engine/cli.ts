@@ -41,49 +41,61 @@ export interface CommandResult {
   stderr: string;
   code: number;
   clear?: boolean;
+  /** echo -n: redirect writes no trailing newline */
+  noNewline?: boolean;
 }
 
 const ok = (stdout = ''): CommandResult => ({ stdout, stderr: '', code: 0 });
 const fail = (stderr: string, code = 1): CommandResult => ({ stdout: '', stderr, code });
 
 // ---------- tokenizer / parser ----------
-interface Tok { text: string; quoted: 'none' | 'single' | 'double' }
+interface Tok {
+  text: string;
+  quoted: 'none' | 'single' | 'double';
+  /** per-char mask: '1' = protected from expansion (single-quoted or escaped) */
+  smask: string;
+}
 
 function tokenize(line: string): Tok[] | { error: string } {
   const toks: Tok[] = [];
-  let i = 0, cur = '', quoted: Tok['quoted'] = 'none', has = false;
+  let i = 0, cur = '', mask = '', quoted: Tok['quoted'] = 'none', has = false;
   let tokQuote: Tok['quoted'] = 'none'; // quote mode the token STARTED with
-  const push = () => { if (has) { toks.push({ text: cur, quoted: tokQuote }); cur = ''; quoted = 'none'; has = false; tokQuote = 'none'; } };
+  const push = () => { if (has) { toks.push({ text: cur, quoted: tokQuote, smask: mask }); cur = ''; mask = ''; quoted = 'none'; has = false; tokQuote = 'none'; } };
   const mark = () => { if (!has) tokQuote = quoted; };
+  const add = (ch: string, m: '0' | '1') => { mark(); cur += ch; mask += m; has = true; };
   while (i < line.length) {
     const c = line[i];
     if (quoted === 'none' && /\s/.test(c)) { push(); i++; continue; }
+    if (quoted === 'none' && (c === ';' || c === '&' || c === '`'))
+      return { error: `unsupported syntax '${c}' — Virtual CLI chưa hỗ trợ ; && || & ` + '`' + ` hay 2>&1. Chạy từng lệnh một.` };
     if (quoted === 'none' && (c === '|' || c === '>' || c === '<')) {
       push();
-      if (c === '>' && line[i + 1] === '>') { toks.push({ text: '>>', quoted: 'none' }); i += 2; }
-      else { toks.push({ text: c, quoted: 'none' }); i++; }
+      if (c === '>' && line[i + 1] === '>') { toks.push({ text: '>>', quoted: 'none', smask: '00' }); i += 2; }
+      else { toks.push({ text: c, quoted: 'none', smask: '0' }); i++; }
       continue;
     }
     if (quoted === 'none' && c === "'") { quoted = 'single'; mark(); has = true; i++; continue; }
     if (quoted === 'none' && c === '"') { quoted = 'double'; mark(); has = true; i++; continue; }
     if (quoted === 'single' && c === "'") { quoted = 'none'; i++; continue; }
     if (quoted === 'double' && c === '"') { quoted = 'none'; i++; continue; }
-    if (quoted === 'double' && c === '\\' && i + 1 < line.length && (line[i + 1] === '"' || line[i + 1] === '\\')) {
-      cur += line[i + 1]; i += 2; continue;
+    if (quoted === 'double' && c === '\\' && i + 1 < line.length && (line[i + 1] === '"' || line[i + 1] === '\\' || line[i + 1] === '$')) {
+      add(line[i + 1], line[i + 1] === '$' ? '1' : '0'); i += 2; continue;
     }
-    if (quoted === 'none' && c === '\\' && i + 1 < line.length) { mark(); cur += line[i + 1]; i += 2; has = true; continue; }
-    mark(); cur += c; has = true; i++;
+    if (quoted === 'none' && c === '\\' && i + 1 < line.length) { add(line[i + 1], '1'); i += 2; continue; }
+    add(c, quoted === 'single' ? '1' : '0'); i++;
   }
   if (quoted !== 'none') return { error: `unterminated ${quoted} quote` };
   push();
   return toks;
 }
 
-function expandVar(s: string, sh: VirtualShell): string {
-  return s
-    .replace(/\$\{(\w+)\}/g, (_, n) => sh.env[n] ?? '')
-    .replace(/\$\?/g, String(sh.lastExit))
-    .replace(/\$(\w+)/g, (_, n) => sh.env[n] ?? '');
+// $VAR, ${VAR}, $? — skipped at positions masked by single quotes / backslash.
+function expandVar(s: string, sh: VirtualShell, smask = ''): string {
+  return s.replace(/\$\{(\w+)\}|\$\?|\$(\w+)/g, (m, g1, g2, offset: number) => {
+    if (smask[offset] === '1') return m;
+    if (m === '$?') return String(sh.lastExit);
+    return sh.env[g1 ?? g2] ?? '';
+  });
 }
 
 // ---------- helpers ----------
@@ -265,29 +277,36 @@ export class VirtualShell {
 
     for (let i = 0; i < segments.length; i++) {
       const seg = segments[i];
-      // expansion (skip single-quoted tokens)
-      const args = seg.map(t =>
-        t.quoted === 'single' ? t.text : expandVar(t.text, this));
+      // expansion: vars (respecting quote mask), leading ~, then globs.
+      // `op` marks real unquoted shell operators — expanded text never becomes one.
+      const items = seg.flatMap(t => {
+        const isOp = t.quoted === 'none' && (t.text === '>' || t.text === '>>' || t.text === '<');
+        if (isOp) return [{ text: t.text, op: true }];
+        const text = expandVar(t.text, this, t.smask);
+        const tilde = t.quoted === 'none' ? text.replace(/^~(?=\/|$)/, HOME) : text;
+        return this.globExpand(tilde, t.quoted === 'none').map(s => ({ text: s, op: false }));
+      });
 
       // redirection: find '>' or '>>' (only applies to last segment)
       let redirect: { mode: 'w' | 'a'; file: string } | null = null;
       const cmdArgs: string[] = [];
-      for (let j = 0; j < args.length; j++) {
-        if ((args[j] === '>' || args[j] === '>>') && seg[j].quoted === 'none') {
-          if (j + 1 >= args.length) {
+      for (let j = 0; j < items.length; j++) {
+        const it = items[j];
+        if (it.op && (it.text === '>' || it.text === '>>')) {
+          if (j + 1 >= items.length) {
             this.lastExit = 2;
             return fail("vsh: syntax error near unexpected token `newline'", 2);
           }
-          redirect = { mode: args[j] === '>' ? 'w' : 'a', file: args[j + 1] };
+          redirect = { mode: it.text === '>' ? 'w' : 'a', file: items[j + 1].text };
           j++;
-        } else if (args[j] === '<' && seg[j].quoted === 'none') {
-          if (j + 1 >= args.length) return fail("vsh: syntax error near unexpected token `newline'", 2);
-          const f = this.readFile(this.resolve(args[j + 1]));
-          if (f === null) { errs.push(`vsh: ${args[j + 1]}: No such file or directory`); lastCode = 1; j++; continue; }
+        } else if (it.op && it.text === '<') {
+          if (j + 1 >= items.length) return fail("vsh: syntax error near unexpected token `newline'", 2);
+          const f = this.readFile(this.resolve(items[j + 1].text));
+          if (f === null) { errs.push(`vsh: ${items[j + 1].text}: No such file or directory`); lastCode = 1; j++; continue; }
           stdin = f;
           j++;
         } else {
-          cmdArgs.push(args[j]);
+          cmdArgs.push(it.text);
         }
       }
 
@@ -305,7 +324,7 @@ export class VirtualShell {
       if (res.clear) cleared = true;
 
       if (redirect) {
-        const r = this.writeFile(this.resolve(redirect.file), res.stdout ? res.stdout + '\n' : '', redirect.mode === 'a');
+        const r = this.writeFile(this.resolve(redirect.file), res.stdout ? res.stdout + (res.noNewline ? '' : '\n') : '', redirect.mode === 'a');
         if (r) { errs.push(r.stderr); lastCode = r.code; }
         stdin = '';
       } else {
@@ -346,6 +365,24 @@ export class VirtualShell {
   runScript(abs: string, args: string[]): CommandResult | null {
     const h = this.scripts[abs];
     return h ? h(this, args) : null;
+  }
+
+  /** Expand one word's glob (* ?) against the VFS; literal if no match. */
+  globExpand(word: string, enabled: boolean): string[] {
+    if (!enabled || !/[*?]/.test(word)) return [word];
+    const abs = this.resolve(word);
+    const slash = abs.lastIndexOf('/');
+    const dirAbs = slash <= 0 ? '/' : abs.slice(0, slash);
+    const pat = abs.slice(slash + 1);
+    if (/[*?]/.test(dirAbs)) return [word]; // multi-segment globs unsupported
+    const d = this.nodeAt(dirAbs);
+    if (!d || d.type !== 'dir') return [word];
+    const matches = Object.keys(d.children)
+      .filter(k => globMatch(k, pat) && (pat.startsWith('.') || !k.startsWith('.')))
+      .sort();
+    if (!matches.length) return [word];
+    const prefix = word.slice(0, word.length - basename(word).length);
+    return matches.map(m => prefix + m);
   }
 
   // ----- tree snapshot for UI -----
@@ -412,7 +449,11 @@ const COMMANDS: Record<string, CmdFn> = {
     ? ok(`Linux ${HOST} 6.5.0-aea #1 SMP x86_64 GNU/Linux`)
     : ok('Linux'),
 
-  echo: (_sh, args) => ok(args.join(' ')),
+  echo: (_sh, args) => {
+    const nonl = args[0] === '-n';
+    const a = nonl ? args.slice(1) : args;
+    return { stdout: a.join(' '), stderr: '', code: 0, noNewline: nonl };
+  },
 
   cd: (sh, args) => {
     const t = args[0] ?? '~';
@@ -586,6 +627,9 @@ const COMMANDS: Record<string, CmdFn> = {
       if (!n) return fail(`cp: cannot stat '${srcP}': No such file or directory`);
       if (n.type === 'dir' && !recursive) return fail(`cp: -r not specified; omitting directory '${srcP}'`);
       const target = dstIsDir ? dst + '/' + basename(abs) : dst;
+      if (target === abs) return fail(`cp: '${srcP}' and '${paths[paths.length - 1]}' are the same file`);
+      if (n.type === 'dir' && target.startsWith(abs + '/'))
+        return fail(`cp: cannot copy a directory, '${srcP}', into itself, '${target}'`);
       const par = sh.parentOf(target);
       if (!par) return fail(`cp: cannot create '${target}': No such file or directory`);
       par.dir.children[par.name] = clone(n);
@@ -606,6 +650,9 @@ const COMMANDS: Record<string, CmdFn> = {
       if (!n) return fail(`mv: cannot stat '${srcP}': No such file or directory`);
       if (abs === '/') return fail(`mv: cannot move '/'`);
       const target = dstIsDir ? dst + '/' + basename(abs) : dst;
+      if (target === abs) return fail(`mv: '${srcP}' and '${paths[paths.length - 1]}' are the same file`);
+      if (n.type === 'dir' && target.startsWith(abs + '/'))
+        return fail(`mv: cannot move '${srcP}' to a subdirectory of itself, '${target}'`);
       const par = sh.parentOf(target);
       if (!par) return fail(`mv: cannot move to '${target}': No such file or directory`);
       par.dir.children[par.name] = n;
@@ -712,13 +759,14 @@ const COMMANDS: Record<string, CmdFn> = {
     if (isNaN(n)) return fail('head: invalid number of lines');
     const read = (f: string) => sh.readFile(sh.resolve(f));
     if (!files.length) return ok(linesOf(stdin).slice(0, n).join('\n'));
-    const contents: string[] = [];
+    const out: string[] = [];
     for (const f of files) {
       const c = read(f);
       if (c === null) return fail(`head: cannot open '${f}' for reading: No such file or directory`);
-      contents.push(c);
+      if (files.length > 1) out.push(`==> ${f} <==`);
+      out.push(linesOf(c).slice(0, n).join('\n'));
     }
-    return ok(linesOf(contents.join('\n')).slice(0, n).join('\n'));
+    return ok(out.join('\n'));
   },
 
   tail: (sh, args, stdin) => {
@@ -782,9 +830,10 @@ const COMMANDS: Record<string, CmdFn> = {
   export: (sh, args) => {
     if (!args.length) return COMMANDS.env(sh, [], '');
     for (const a of args) {
-      const m = a.match(/^(\w+)=(.*)$/s);
-      if (!m) return fail(`export: '${a}': not a valid identifier`);
-      sh.env[m[1]] = m[2];
+      const m = a.match(/^(\w+)(?:=(.*))?$/s);
+      if (!m || !/^[A-Za-z_]/.test(m[1])) return fail(`export: '${a}': not a valid identifier`);
+      if (m[2] !== undefined) sh.env[m[1]] = m[2];
+      else sh.env[m[1]] = sh.env[m[1]] ?? '';
     }
     return ok();
   },
@@ -968,10 +1017,11 @@ function dockerCmd(sh: VirtualShell, args: string[]): CommandResult {
       const positional: string[] = [];
       for (let i = 0; i < rest.length; i++) {
         const a = rest[i];
-        if (a === '--name') name = rest[++i];
+        const takeValue = () => rest[++i] ?? null;
+        if (a === '--name') { const v = takeValue(); if (v === null) return fail(`docker run: flag needs an argument: ${a}`, 125); name = v; }
         else if (a === '-d' || a === '--detach') detach = true;
-        else if (a === '-e' || a === '--env') envs.push(rest[++i]);
-        else if (a === '-p' || a === '--publish') ports.push(rest[++i]);
+        else if (a === '-e' || a === '--env') { const v = takeValue(); if (v === null) return fail(`docker run: flag needs an argument: ${a}`, 125); envs.push(v); }
+        else if (a === '-p' || a === '--publish') { const v = takeValue(); if (v === null) return fail(`docker run: flag needs an argument: ${a}`, 125); ports.push(v); }
         else if (a === '--rm' || a === '-it' || a === '-i' || a === '-t') { /* accepted, no-op in sim */ }
         else if (!a.startsWith('-')) positional.push(a);
         else return fail(`docker run: unknown flag: ${a}`, 125);

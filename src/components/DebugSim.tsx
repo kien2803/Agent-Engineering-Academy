@@ -2,6 +2,8 @@ import { useState } from 'react';
 import type { DebugScenario } from '../engine/types';
 import { debugScore } from '../engine/progress';
 import { useProgress } from '../store/useProgress';
+import { useLang } from '../store/useLang';
+import { T } from '../engine/i18n';
 import { Icon } from './Icon';
 
 // Debugging simulator: inspect evidence → run diagnostics → hypothesize → fix.
@@ -9,12 +11,15 @@ import { Icon } from './Icon';
 
 export function DebugSim({ labId, scenario, canRecord = true }: { labId: string; scenario: DebugScenario; canRecord?: boolean }) {
   const completeLab = useProgress(s => s.completeLab);
+  const lang = useLang(s => s.lang);
+  const t = (vi: string, en: string) => T(lang, vi, en);
   const [revealed, setRevealed] = useState<string[]>([]);
   const [diagLog, setDiagLog] = useState<{ label: string; info: string }[]>([]);
   const [hypothesisPicked, setHypothesisPicked] = useState<string | null>(null);
   const [hypCount, setHypCount] = useState(0);
   const [fixPicked, setFixPicked] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  const [finalScore, setFinalScore] = useState<number | null>(null);
 
   const visibleArtifacts = scenario.artifacts.filter(a => !a.hidden || revealed.includes(a.id));
   const hypothesisOk = scenario.hypotheses.find(h => h.id === hypothesisPicked)?.correct;
@@ -38,25 +43,24 @@ export function DebugSim({ labId, scenario, canRecord = true }: { labId: string;
     setFixPicked(id);
     const fix = scenario.fixes.find(f => f.id === id);
     if (fix?.correct && hypothesisOk) {
-      const score = debugScore(diagLog.length, diagLog.length === 0, true);
+      const s = debugScore(diagLog.length, diagLog.length === 0, true);
+      setFinalScore(s);
       setDone(true);
-      if (canRecord) completeLab(labId, score);
+      if (canRecord) completeLab(labId, s);
     }
   }
-
-  const score = done ? debugScore(diagLog.length, false, true) : null;
 
   return (
     <div>
       <div className="callout err">
-        <div className="ttl">Triệu chứng</div>
+        <div className="ttl">{t('Triệu chứng', 'Symptom')}</div>
         <div className="small">{scenario.symptom}</div>
       </div>
 
       <div className="grid c2" style={{ alignItems: 'start' }}>
         {/* evidence */}
         <div className="stack">
-          <h3>Bằng chứng quan sát được</h3>
+          <h3>{t('Bằng chứng quan sát được', 'Observable evidence')}</h3>
           {visibleArtifacts.map(a => (
             <div key={a.id} className="card">
               <div className="row between">
@@ -67,13 +71,13 @@ export function DebugSim({ labId, scenario, canRecord = true }: { labId: string;
             </div>
           ))}
           {scenario.artifacts.some(a => a.hidden && !revealed.includes(a.id)) && (
-            <p className="dim small">Còn bằng chứng chưa lộ — chạy chẩn đoán phù hợp để mở.</p>
+            <p className="dim small">{t('Còn bằng chứng chưa lộ — chạy chẩn đoán phù hợp để mở.', 'Some evidence is still hidden — run the right diagnostic to reveal it.')}</p>
           )}
         </div>
 
         {/* investigation */}
         <div className="stack">
-          <h3>Hành động chẩn đoán</h3>
+          <h3>{t('Hành động chẩn đoán', 'Diagnostic actions')}</h3>
           <div className="card stack">
             {scenario.diagnostics.map(d => {
               const used = diagLog.some(l => l.label === d.label);
@@ -89,7 +93,7 @@ export function DebugSim({ labId, scenario, canRecord = true }: { labId: string;
 
           {diagLog.length > 0 && (
             <div className="card">
-              <div className="lbl" style={{ marginBottom: 6 }}>Kết quả chẩn đoán</div>
+              <div className="lbl" style={{ marginBottom: 6 }}>{t('Kết quả chẩn đoán', 'Diagnostic results')}</div>
               {diagLog.map((l, i) => (
                 <div key={i} className="small" style={{ marginBottom: 8 }}>
                   <strong>{l.label}</strong>
@@ -99,7 +103,7 @@ export function DebugSim({ labId, scenario, canRecord = true }: { labId: string;
             </div>
           )}
 
-          <h3>Giả thuyết root cause</h3>
+          <h3>{t('Giả thuyết root cause', 'Root-cause hypothesis')}</h3>
           <div className="card stack">
             {scenario.hypotheses.map(h => {
               const picked = hypothesisPicked === h.id;
@@ -115,7 +119,7 @@ export function DebugSim({ labId, scenario, canRecord = true }: { labId: string;
 
           {canPickFix && (
             <>
-              <h3>Đề xuất sửa lỗi</h3>
+              <h3>{t('Đề xuất sửa lỗi', 'Proposed fixes')}</h3>
               <div className="card stack">
                 {scenario.fixes.map(f => {
                   const picked = fixPicked === f.id;
@@ -135,11 +139,11 @@ export function DebugSim({ labId, scenario, canRecord = true }: { labId: string;
 
       {done && (
         <div className="callout ok" style={{ marginTop: 14 }}>
-          <div className="ttl"><Icon name="check" size={13} /> Root cause found — điểm quá trình: {score}/100</div>
+          <div className="ttl"><Icon name="check" size={13} /> {t('Root cause found — điểm quá trình', 'Root cause found — process score')}: {finalScore}/100</div>
           <div className="small">{scenario.rootCause}</div>
           <div className="small dim" style={{ marginTop: 6 }}>
-            Chẩn đoán đã dùng: {diagLog.length} — Giả thuyết đã thử: {hypCount}
-            {diagLog.length === 0 && ' — lưu ý: chọn đúng giả thuyết mà không chạy chẩn đoán nào là đoán may, không phải kỹ năng debug.'}
+            {t('Chẩn đoán đã dùng', 'Diagnostics used')}: {diagLog.length} — {t('Giả thuyết đã thử', 'Hypotheses tried')}: {hypCount}
+            {diagLog.length === 0 && t(' — lưu ý: chọn đúng giả thuyết mà không chạy chẩn đoán nào là đoán may, không phải kỹ năng debug.', ' — note: picking the right hypothesis with zero diagnostics is luck, not debugging skill.')}
           </div>
         </div>
       )}

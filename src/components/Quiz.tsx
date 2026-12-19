@@ -2,13 +2,17 @@ import { useState } from 'react';
 import type { Lesson, QuizQuestion } from '../engine/types';
 import { isCorrect, scoreQuiz, type Answer } from '../engine/quiz';
 import { useProgress } from '../store/useProgress';
+import { useLang } from '../store/useLang';
+import { T } from '../engine/i18n';
 import { Icon } from './Icon';
 
 // Interactive knowledge check: mcq / truefalse / order (arrange steps).
 // Wrong answers surface misconception feedback and are recorded as mistakes.
 
-export function Quiz({ lesson }: { lesson: Lesson }) {
+export function Quiz({ lesson, canRecord = true }: { lesson: Lesson; canRecord?: boolean }) {
   const record = useProgress(s => s.recordQuizResult);
+  const lang = useLang(s => s.lang);
+  const t = (vi: string, en: string) => T(lang, vi, en);
   const [answers, setAnswers] = useState<Record<string, Answer>>({});
   const [orderState, setOrderState] = useState<Record<string, number[]>>({});
   const [submitted, setSubmitted] = useState(false);
@@ -42,7 +46,7 @@ export function Quiz({ lesson }: { lesson: Lesson }) {
       const ok = isCorrect(q, answers[q.id]);
       detail[q.id] = { correct: ok, prompt: q.prompt, feedback: ok ? undefined : (q.misconception ?? q.explanation) };
     }
-    record(lesson.id, res.fraction, detail);
+    if (canRecord) record(lesson.id, res.fraction, detail);
   }
 
   function retry() {
@@ -60,7 +64,7 @@ export function Quiz({ lesson }: { lesson: Lesson }) {
               <span className="step-badge">{qi + 1}</span>
               <div>
                 <div style={{ fontWeight: 600 }}>{q.prompt}</div>
-                <div className="dim small">Mức L{q.level} — {q.kind === 'order' ? 'sắp xếp thứ tự (click theo thứ tự đúng)' : q.kind === 'truefalse' ? 'đúng/sai' : 'chọn 1'}</div>
+                <div className="dim small">{t('Mức', 'Level')} L{q.level} — {q.kind === 'order' ? t('sắp xếp thứ tự (click theo thứ tự đúng)', 'arrange in order (click in the correct sequence)') : q.kind === 'truefalse' ? t('đúng/sai', 'true/false') : t('chọn 1', 'pick one')}</div>
               </div>
             </div>
 
@@ -80,7 +84,7 @@ export function Quiz({ lesson }: { lesson: Lesson }) {
                     </button>
                   );
                 })}
-                {!submitted && <button className="ghost small" onClick={() => resetOrder(q)}><Icon name="reset" size={12} /> đặt lại</button>}
+                {!submitted && <button className="ghost small" onClick={() => resetOrder(q)}><Icon name="reset" size={12} /> {t('đặt lại', 'reset')}</button>}
               </div>
             ) : (
               (q.options ?? ['Đúng', 'Sai']).map((opt, idx) => {
@@ -93,7 +97,7 @@ export function Quiz({ lesson }: { lesson: Lesson }) {
                 return (
                   <button key={idx} className={cls} disabled={submitted}
                     onClick={() => setAnswers(s => ({ ...s, [q.id]: val }))}>
-                    {q.kind === 'truefalse' ? (idx === 0 ? 'Đúng' : 'Sai') : opt}
+                    {q.kind === 'truefalse' ? (idx === 0 ? t('Đúng', 'True') : t('Sai', 'False')) : opt}
                   </button>
                 );
               })
@@ -101,7 +105,7 @@ export function Quiz({ lesson }: { lesson: Lesson }) {
 
             {submitted && (
               <div className={`callout ${correct ? 'ok' : 'err'}`} style={{ marginTop: 10 }}>
-                <div className="ttl">{correct ? <><Icon name="check" size={13} /> Chính xác</> : <><Icon name="warn" size={13} /> Chưa đúng</>}</div>
+                <div className="ttl">{correct ? <><Icon name="check" size={13} /> {t('Chính xác', 'Correct')}</> : <><Icon name="warn" size={13} /> {t('Chưa đúng', 'Not correct')}</>}</div>
                 <div className="small">{correct ? q.explanation : (q.misconception ?? q.explanation)}</div>
               </div>
             )}
@@ -111,15 +115,17 @@ export function Quiz({ lesson }: { lesson: Lesson }) {
 
       {!submitted ? (
         <button className="primary" disabled={!allAnswered} onClick={submit}>
-          Nộp bài {allAnswered ? '' : `(còn ${questions.length - Object.keys(answers).length} câu)`}
+          {t('Nộp bài', 'Submit')} {allAnswered ? '' : `(${t('còn', 'left')} ${questions.length - Object.keys(answers).length})`}
         </button>
       ) : (
         <div className="card row between" style={{ borderColor: result?.passed ? 'var(--ok)' : 'var(--warn)' }}>
           <div>
-            <strong>Kết quả: {result?.correct}/{result?.total} ({Math.round((result?.fraction ?? 0) * 100)}%)</strong>
-            <div className="small muted">{result?.passed ? 'Đạt — bài học được ghi nhận.' : 'Cần ≥70% để pass. Đọc feedback rồi thử lại.'}</div>
+            <strong>{t('Kết quả', 'Result')}: {result?.correct}/{result?.total} ({Math.round((result?.fraction ?? 0) * 100)}%)</strong>
+            <div className="small muted">{result?.passed
+              ? t('Đạt — bài học được ghi nhận.', 'Passed — lesson recorded.')
+              : t('Cần ≥70% để pass. Đọc feedback rồi thử lại.', 'Need ≥70% to pass. Read the feedback and retry.')}</div>
           </div>
-          <button onClick={retry}>Làm lại</button>
+          <button onClick={retry}>{t('Làm lại', 'Retry')}</button>
         </div>
       )}
     </div>

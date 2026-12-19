@@ -7,7 +7,7 @@ let counter = 0;
 function loadMermaid() {
   if (!mmPromise) {
     mmPromise = import('mermaid').then(m => {
-      m.default.initialize({ startOnLoad: false, theme: 'dark', securityLevel: 'loose' });
+      m.default.initialize({ startOnLoad: false, theme: 'dark', securityLevel: 'strict' });
       return m.default;
     });
   }

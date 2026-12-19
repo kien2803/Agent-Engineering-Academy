@@ -1,4 +1,4 @@
-import type { Lesson, MasteryLevel, Module } from './types';
+import type { Lang, Lesson, MasteryLevel, Module } from './types';
 import { curriculum, getLab, labsForModule } from './curriculum-plus';
 
 // ---- progress snapshot shape (mirrors the persisted store) ----
@@ -81,17 +81,19 @@ export function nextRecommendedLesson(p: ProgressSnapshot): Lesson | undefined {
 }
 
 // weak areas: visited lessons with low quiz or missing labs
-export function weakAreas(p: ProgressSnapshot): { lesson: Lesson; reason: string }[] {
+export function weakAreas(p: ProgressSnapshot, lang: Lang = 'vi'): { lesson: Lesson; reason: string }[] {
+  const en = lang === 'en';
   const out: { lesson: Lesson; reason: string }[] = [];
   for (const m of curriculum) {
     for (const l of m.lessons) {
       const lp = p.lessons[l.id];
       if (!lp?.visited || !l.hasContent) continue;
       if (lp.quizBest < 0.7) {
-        out.push({ lesson: l, reason: `Quiz ${Math.round(lp.quizBest * 100)}% — cần ≥70%` });
+        const pct = Math.round(lp.quizBest * 100);
+        out.push({ lesson: l, reason: en ? `Quiz ${pct}% — needs ≥70%` : `Quiz ${pct}% — cần ≥70%` });
       } else {
         const missing = l.labIds.filter(id => !p.labs[id]?.completed);
-        if (missing.length) out.push({ lesson: l, reason: 'Lab chưa hoàn thành' });
+        if (missing.length) out.push({ lesson: l, reason: en ? 'Lab not completed' : 'Lab chưa hoàn thành' });
       }
     }
   }

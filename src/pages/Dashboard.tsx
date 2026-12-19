@@ -16,7 +16,7 @@ export function Dashboard() {
   const lastId = useProgress(s => s.lastLessonId);
   const last = lastId ? allLessons().find(l => l.id === lastId) : undefined;
   const lastL = last ? locLesson(last, lang) : undefined;
-  const weak = weakAreas(snap);
+  const weak = weakAreas(snap, lang);
   const lessons = allLessons().filter(l => l.hasContent).map(l => locLesson(l, lang));
   const mastered = lessons.filter(l => lessonMastery(l, snap) >= 3).length;
   // current module = first unlocked, not-fully-complete module (else the last one)

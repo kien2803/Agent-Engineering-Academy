@@ -307,3 +307,81 @@ describe('pipes and quoting', () => {
     expect(sh.readFile(`${HOME}/s.txt`)).toBe('no $HOME expansion\n');
   });
 });
+
+describe('unsupported syntax fails loudly', () => {
+  it('rejects ; && & and backticks instead of swallowing them', () => {
+    const sh = shell();
+    expect(sh.exec('echo a; echo b').code).toBe(2);
+    expect(sh.exec('echo a && echo b').code).toBe(2);
+    expect(sh.exec('sleep 5 &').code).toBe(2);
+    expect(sh.exec('echo hi > f 2>&1').code).toBe(2);
+    expect(sh.nodeAt(`${HOME}/f`)).toBeNull();      // no stray file created
+    expect(sh.nodeAt(`${HOME}/&1`)).toBeNull();
+  });
+});
+
+describe('mv/cp safety', () => {
+  it('mv a a errors and keeps the file', () => {
+    const sh = shell();
+    sh.exec('touch a');
+    expect(sh.exec('mv a a').code).toBe(1);
+    expect(sh.nodeAt(`${HOME}/a`)?.type).toBe('file');
+  });
+  it('mv dir into its own subtree errors instead of losing the dir', () => {
+    const sh = shell();
+    sh.exec('mkdir -p a/b');
+    expect(sh.exec('mv a a/b').code).toBe(1);
+    expect(sh.nodeAt(`${HOME}/a`)?.type).toBe('dir');
+    expect(sh.nodeAt(`${HOME}/a/b`)?.type).toBe('dir');
+  });
+  it('cp -r dir into its own subtree errors', () => {
+    const sh = shell();
+    sh.exec('mkdir -p a/b');
+    expect(sh.exec('cp -r a a/b').code).toBe(1);
+  });
+});
+
+describe('expansion', () => {
+  it('expands a bare ~ word to HOME', () => {
+    const sh = shell();
+    expect(sh.exec('echo ~').stdout).toBe(HOME);
+    expect(sh.exec('echo "~/x"').stdout).toBe('~/x');
+  });
+  it('expands the unquoted part of a mixed-quote token', () => {
+    const sh = shell();
+    expect(sh.exec("echo 'a'$USER").stdout).toBe('alearner');
+    expect(sh.exec('echo \\$USER').stdout).toBe('$USER');
+    expect(sh.exec('echo "\\$USER"').stdout).toBe('$USER');
+  });
+  it('expands * globs against the vfs; literal when no match', () => {
+    const sh = shell(projFs);
+    sh.exec('cd project');
+    const out = sh.exec('ls *.txt').stdout;
+    expect(out).toBe('notes.txt');
+    expect(sh.exec('echo *.nope').stdout).toBe('*.nope');
+    expect(sh.exec('echo "*.txt"').stdout).toBe('*.txt'); // quoted glob stays literal
+  });
+  it('echo -n writes no trailing newline through redirect', () => {
+    const sh = shell();
+    sh.exec('echo -n hi > f');
+    expect(sh.readFile(`${HOME}/f`)).toBe('hi');
+    sh.exec('echo hi > g');
+    expect(sh.readFile(`${HOME}/g`)).toBe('hi\n');
+  });
+  it('export without = keeps/initialises the variable', () => {
+    const sh = shell();
+    expect(sh.exec('export FOO').code).toBe(0);
+    expect(sh.env.FOO).toBe('');
+    sh.exec('export FOO=bar');
+    expect(sh.env.FOO).toBe('bar');
+  });
+});
+
+describe('docker arg validation', () => {
+  it('docker run flags require values', () => {
+    const sh = shell({ dockerImages: [{ name: 'img', size: '50MB' }] });
+    expect(sh.exec('docker run -e').code).toBe(125);
+    expect(sh.exec('docker run --name').code).toBe(125);
+    expect(sh.docker.containers.length).toBe(0);
+  });
+});
